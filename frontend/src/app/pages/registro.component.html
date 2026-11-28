@@ -1,22 +1,23 @@
-<app-auth-split imagen="/img/gym-1.svg" [ancho]="640" titular="Crea tu cuenta y elige dónde entrenar." texto="Con una cuenta te afilias a uno o varios gimnasios. Tus datos de salud se piden en recepción al afiliarte.">
-  <header class="encabezado">
-    <h1 class="titulo">Crea tu cuenta</h1>
-    <p class="nf-ayuda">¿Ya tienes cuenta? <a routerLink="/login">Inicia sesión</a>. Los campos marcados con * son obligatorios.</p>
+<div class="pagina">
+  <header class="cabecera">
+    <a class="marca" routerLink="/" aria-label="NexFit, inicio">
+      <svg class="logo" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="currentColor" />
+        <g fill="none" stroke="var(--sobre-acento)" stroke-width="2.4" stroke-linecap="round">
+          <path d="M9 12v8M23 12v8M6 14.5v3M26 14.5v3M9 16h14" />
+        </g>
+      </svg>
+      <span>NexFit</span>
+    </a>
+    <p class="ya-tienes">¿Ya tienes cuenta? <a routerLink="/login">Inicia sesión</a></p>
   </header>
 
-  
+  <h1 class="titulo">Crea tu cuenta</h1>
+  <p class="subtitulo">Los campos marcados con * son obligatorios.</p>
 
   <!-- Navegación completa (no routerLink): el backend redirige a Google; con cuenta entra, sin cuenta va a /completar-registro. -->
-  <a class="google" href="/api/oauth2/authorization/google">
-    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.5v5.4h7.1c4.2-3.8 6.6-9.5 6.6-15.9z" />
-      <path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.4c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.6C8.1 41.2 15.5 46 24 46z" />
-      <path fill="#FBBC05" d="M11.8 28.4c-.4-1.3-.7-2.7-.7-4.4s.3-3 .7-4.4v-5.6H4.5C3 17 2 20.4 2 24s1 7 2.5 10l7.3-5.6z" />
-      <path fill="#EA4335" d="M24 10.6c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.1 29.9 2 24 2 15.5 2 8.1 6.8 4.5 14l7.3 5.6c1.7-5.2 6.5-9 12.2-9z" />
-    </svg>
-    Continuar con Google
-  </a>
-  <p class="separador" aria-hidden="true"><span>o completa tus datos</span></p>
+  <a class="google" href="/api/oauth2/authorization/google">Continuar con Google</a>
+  <p class="separador" aria-hidden="true"><span>o con tu correo y contraseña</span></p>
 
   <form [formGroup]="form" (ngSubmit)="registrar()" novalidate>
     @if (error(); as mensaje) {
@@ -146,13 +147,7 @@
           } @else if (erroresServidor().password; as m) {
             <p id="password-ayuda" class="nf-error-campo">{{ m }}</p>
           } @else {
-            <ul id="password-ayuda" class="reglas">
-              <li [class.cumple]="form.controls.password.value.length >= minimo">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                Mínimo {{ minimo }} caracteres
-                <span class="sr-solo">{{ form.controls.password.value.length >= minimo ? '(cumplida)' : '(pendiente)' }}</span>
-              </li>
-            </ul>
+            <p id="password-ayuda" class="nf-ayuda">Mínimo {{ minimo }} caracteres.</p>
           }
         </div>
         <div class="nf-campo">
@@ -187,4 +182,4 @@
       </button>
     </div>
   </form>
-</app-auth-split>
+</div>

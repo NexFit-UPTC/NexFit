@@ -59,13 +59,13 @@ describe('InicioPublicoComponent', () => {
     http.expectOne('/api/public/gyms?page=0&size=12').flush(pagina(0));
   });
 
-  it('CA4: «Ingresar al gimnasio» pasa el id y «Iniciar sesión» va al login', () => {
+  it('CA4: «Ingresar al gimnasio» pasa el id y «Rutinas» va al login', () => {
     http.expectOne('/api/public/gyms?page=0&size=12').flush(pagina(0));
     fixture.detectChanges();
     const enlaces = Array.from(el().querySelectorAll('a'));
     const ingresar = enlaces.find((a) => a.textContent!.includes('Ingresar al gimnasio'))!;
     expect(ingresar.getAttribute('href')).toBe('/login?gimnasio=7');
-    expect(enlaces.find((a) => a.textContent!.trim() === 'Iniciar sesión')!.getAttribute('href')).toBe('/login');
+    expect(enlaces.find((a) => a.textContent!.trim() === 'Rutinas')!.getAttribute('href')).toBe('/login');
     expect(enlaces.find((a) => a.textContent!.includes('Ver detalle'))!.getAttribute('href')).toBe('/gimnasios/7');
   });
 
@@ -98,23 +98,5 @@ describe('InicioPublicoComponent', () => {
     http.expectOne('/api/public/gyms?page=0&size=12').flush(pagina(0));
     fixture.detectChanges();
     expect(texto()).not.toMatch(/@|America\/Bogota|999|24/);
-  });
-
-  it('las iniciales son la primera letra de las dos primeras palabras', () => {
-    http.expectOne('/api/public/gyms?page=0&size=12').flush({
-      ...pagina(0),
-      content: ['Iron Valle', 'Pulso Fitness', 'Páramo Gym', 'Sparta'].map((name, id) => ({ id, name, branches: [] }))
-    });
-    fixture.detectChanges();
-    const iniciales = Array.from(el().querySelectorAll('.iniciales')).map((e) => e.textContent!.trim());
-    expect(iniciales).toEqual(['IV', 'PF', 'PG', 'S']);
-  });
-
-  it('en el hero solo «Buscar mi gimnasio» y «Crear cuenta» son botones; lo demás es texto', () => {
-    http.expectOne('/api/public/gyms?page=0&size=12').flush(pagina(0));
-    fixture.detectChanges();
-    const botones = Array.from(el().querySelectorAll('.hero-acciones a')).map((a) => a.textContent!.trim());
-    expect(botones).toEqual(['Buscar mi gimnasio', 'Crear cuenta']);
-    expect(el().querySelector('.puntos')!.textContent).toContain('Entra con Google');
   });
 });

@@ -1,14 +1,63 @@
-.encabezado {
+/* Mismo envoltorio que /registro: lima solo en esta pantalla; el tema global no se toca. */
+:host {
+  --acento: #c8f03c;
+  --sobre-acento: #11151a;
+  display: block;
+  min-height: 100dvh;
+  background: var(--fondo);
+}
+
+.pagina {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--espacio-4) var(--espacio-3) var(--espacio-5, 3rem);
   display: grid;
+  gap: var(--espacio-3);
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  flex-wrap: wrap;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
   gap: var(--espacio-2);
+  font-family: var(--fuente-titulo);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.logo {
+  color: var(--acento);
+}
+
+.ya-tienes {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--texto-suave);
+}
+
+.ya-tienes a {
+  font-weight: 600;
+  color: var(--texto);
 }
 
 .titulo {
-  margin: 0;
-  font-size: 2.125rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  margin: var(--espacio-3) 0 0;
+  font-size: 2.25rem;
   line-height: 1.1;
+}
+
+.subtitulo {
+  margin: 0;
+  color: var(--texto-suave);
 }
 
 form {
@@ -17,87 +66,45 @@ form {
 }
 
 .seccion {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  position: relative;
+  margin: var(--espacio-2) 0 0;
+  padding: var(--espacio-4) var(--espacio-3) var(--espacio-3);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 20px;
 }
 
+/* El título cruza el borde superior de la tarjeta. */
 .seccion legend {
-  margin-bottom: var(--espacio-3);
-  padding: 0;
+  padding: 0 var(--espacio-2);
+  margin-left: var(--espacio-2);
   font-family: var(--fuente-titulo);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 700;
+  background: var(--fondo);
 }
 
 .rejilla {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--espacio-3);
   align-items: start;
 }
 
+.rejilla .nf-entrada {
+  background: var(--superficie);
+}
+
 .mostrar {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--espacio-2);
-  min-height: 44px;
+  align-self: center;
   font-size: 0.875rem;
-}
-
-.mostrar input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--texto);
-}
-
-.reglas {
-  display: grid;
-  gap: var(--espacio-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8125rem;
-  color: var(--texto-suave);
-}
-
-.reglas li {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-2);
-}
-
-.reglas svg {
-  flex: none;
-  opacity: 0.35;
-}
-
-.reglas .cumple {
-  color: var(--texto);
-}
-
-.reglas .cumple svg {
-  padding: 2px;
-  color: var(--sobre-acento);
-  background: var(--acento);
-  border-radius: 50%;
-  opacity: 1;
-}
-
-.sr-solo {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .acciones {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: var(--espacio-2);
@@ -106,31 +113,17 @@ form {
 .acciones .nf-boton-sec {
   display: inline-flex;
   align-items: center;
+  min-height: 46px;
+  padding: 0 var(--espacio-3);
   text-decoration: none;
 }
 
-.separador {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-12);
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--texto-suave);
-}
-
-.separador::before,
-.separador::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid var(--borde);
-}
-
+/* Mismos tokens que el botón de /login. */
 .google {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--espacio-12);
-  min-height: 52px;
+  min-height: 46px;
   padding: 10px 20px;
   font-weight: 600;
   color: var(--texto);
@@ -139,17 +132,12 @@ form {
   border: 1px solid var(--borde);
   border-radius: var(--radio);
   box-shadow: var(--sombra);
-  transition: border-color 0.15s ease;
-}
-
-.google:hover {
-  border-color: var(--texto-suave);
 }
 
 .politica {
   max-height: 14rem;
-  margin: 0 0 var(--espacio-3);
-  padding: var(--espacio-3);
+  margin: 0;
+  padding: var(--espacio-2);
   overflow: auto;
   white-space: pre-wrap;
   font: inherit;
@@ -167,27 +155,4 @@ form {
   .titulo {
     font-size: 1.75rem;
   }
-}
-
-.verificado {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-12);
-  margin: 0;
-  padding: var(--espacio-12) var(--espacio-3);
-  font-size: 0.875rem;
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
-}
-
-.verificado svg {
-  flex: none;
-  padding: 4px;
-  box-sizing: content-box;
-  width: 20px;
-  height: 20px;
-  color: var(--sobre-acento);
-  background: var(--acento);
-  border-radius: 50%;
 }
