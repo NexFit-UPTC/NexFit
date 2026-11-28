@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { ModoTema, PRESETS, TemaService } from '../core/tema.service';
 
 const MODOS: { valor: ModoTema; titulo: string }[] = [
@@ -10,7 +10,9 @@ const MODOS: { valor: ModoTema; titulo: string }[] = [
 @Component({
   selector: 'app-apariencia',
   template: `
-    <h1>Apariencia</h1>
+    @if (!embebido()) {
+      <h1>Apariencia</h1>
+    }
 
     <section class="bloque" aria-labelledby="t-modo">
       <h2 id="t-modo">Modo</h2>
@@ -152,6 +154,8 @@ const MODOS: { valor: ModoTema; titulo: string }[] = [
   `
 })
 export class AparienciaComponent {
+  /** Dentro de las pestañas del Perfil: sin título de página. */
+  readonly embebido = input(false);
   protected readonly tema = inject(TemaService);
   protected readonly modos = MODOS;
   protected readonly presets = PRESETS;

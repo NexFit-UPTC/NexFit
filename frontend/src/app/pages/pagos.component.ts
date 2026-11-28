@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ClientesService, ResumenCliente } from '../core/clientes.service';
 import { errorDeApi } from '../core/establecimientos.service';
@@ -36,7 +36,11 @@ const TAMANO = 20;
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
-        <h1>{{ esCliente() ? 'Mis pagos' : 'Pagos' }}</h1>
+        @if (embebido()) {
+          <h2>Mis pagos</h2>
+        } @else {
+          <h1>{{ esCliente() ? 'Mis pagos' : 'Pagos' }}</h1>
+        }
         @if (esStaff()) {
           <button type="button" class="nf-boton" (click)="abrirRegistro()">Registrar pago</button>
         }
@@ -206,6 +210,8 @@ const TAMANO = 20;
   `
 })
 export class PagosComponent implements OnInit {
+  /** Dentro de las pestañas del Perfil del Cliente: título de sección en lugar de título de página. */
+  readonly embebido = input(false);
   private readonly api = inject(PagosService);
   private readonly clientesApi = inject(ClientesService);
   private readonly sesion = inject(SessionService);

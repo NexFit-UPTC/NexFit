@@ -1,5 +1,15 @@
-<app-auth-shell>
-  <h1 class="titulo">{{ obligatorio() ? 'Cambia tu contraseña temporal' : 'Cambiar contraseña' }}</h1>
+@if (embebido()) {
+  <ng-container [ngTemplateOutlet]="contenido" />
+} @else {
+  <app-auth-shell>
+    <ng-container [ngTemplateOutlet]="contenido" />
+  </app-auth-shell>
+}
+
+<ng-template #contenido>
+  @if (!embebido()) {
+    <h1 class="titulo">{{ obligatorio() ? 'Cambia tu contraseña temporal' : 'Cambiar contraseña' }}</h1>
+  }
   @if (obligatorio()) {
     <p class="nf-ayuda">
       Ingresaste con una contraseña temporal. Para continuar, escribe la temporal como contraseña actual y
@@ -10,6 +20,9 @@
   <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
     @if (error(); as mensaje) {
       <p class="nf-alerta" role="alert">{{ mensaje }}</p>
+    }
+    @if (exito()) {
+      <p class="nf-ayuda" role="status">Contraseña actualizada. Cerramos tus otras sesiones por seguridad.</p>
     }
 
     <div class="nf-campo">
@@ -74,10 +87,12 @@
     </button>
   </form>
 
-  <div class="salidas">
-    @if (!obligatorio()) {
-      <a routerLink="/">Volver</a>
-    }
-    <button type="button" class="nf-boton-texto" (click)="cerrarSesion()">Cerrar sesión</button>
-  </div>
-</app-auth-shell>
+  @if (!embebido()) {
+    <div class="salidas">
+      @if (!obligatorio()) {
+        <a routerLink="/">Volver</a>
+      }
+      <button type="button" class="nf-boton-texto" (click)="cerrarSesion()">Cerrar sesión</button>
+    </div>
+  }
+</ng-template>

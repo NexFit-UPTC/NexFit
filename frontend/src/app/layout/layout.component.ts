@@ -2,68 +2,143 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, Establecimiento } from '../core/auth.service';
+import { SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
+import { MarcaComponent } from './marca.component';
 
-interface Seccion {
+interface Opcion {
   ruta: string;
   titulo: string;
-  roles: string[] | 'todos';
 }
 
-const SECCIONES: Seccion[] = [
-  { ruta: '/panel', titulo: 'Panel', roles: ['master', 'admin'] },
-  { ruta: '/establecimientos', titulo: 'Establecimientos', roles: ['master'] },
-  { ruta: '/eps', titulo: 'Catálogo de EPS', roles: ['master'] },
-  { ruta: '/administrador', titulo: 'Administrador', roles: ['master'] },
-  { ruta: '/auditoria', titulo: 'Auditoría', roles: ['master', 'admin'] },
-  { ruta: '/sedes', titulo: 'Sedes', roles: ['admin'] },
-  { ruta: '/personal', titulo: 'Personal', roles: ['admin'] },
-  { ruta: '/planes', titulo: 'Planes', roles: ['admin'] },
-  { ruta: '/clientes', titulo: 'Clientes', roles: ['staff'] },
-  { ruta: '/membresias', titulo: 'Membresías', roles: ['staff', 'admin'] },
-  { ruta: '/pagos', titulo: 'Pagos', roles: ['staff', 'admin', 'client'] },
-  { ruta: '/clases', titulo: 'Clases', roles: ['admin', 'staff', 'trainer', 'client'] },
-  { ruta: '/reservas', titulo: 'Reservas', roles: ['admin', 'staff', 'trainer', 'client'] },
-  { ruta: '/equipos', titulo: 'Equipo', roles: ['admin', 'staff'] },
-  { ruta: '/alumnos', titulo: 'Alumnos', roles: ['admin', 'staff'] },
-  { ruta: '/mis-alumnos', titulo: 'Mis alumnos', roles: ['trainer'] },
-  { ruta: '/inicio', titulo: 'Inicio', roles: ['client'] },
-  { ruta: '/progreso', titulo: 'Mi progreso', roles: ['client'] },
-  { ruta: '/peso', titulo: 'Mi peso', roles: ['client'] },
-  { ruta: '/rutinas', titulo: 'Rutinas', roles: ['trainer', 'client'] },
-  { ruta: '/ejercicios', titulo: 'Ejercicios', roles: ['master', 'admin', 'staff', 'trainer', 'client'] },
-  { ruta: '/asistencia', titulo: 'Asistencia', roles: ['admin', 'staff', 'trainer', 'client'] },
-  { ruta: '/mi-perfil', titulo: 'Mi perfil', roles: 'todos' },
-  { ruta: '/apariencia', titulo: 'Apariencia', roles: 'todos' },
-  { ruta: '/cambiar-contrasena', titulo: 'Cambiar contraseña', roles: 'todos' }
+interface Grupo {
+  rol: string;
+  titulo: string;
+  opciones: Opcion[];
+  /** Subgrupo con rótulo propio (p. ej. «Configuración» del Administrador). */
+  configuracion?: Opcion[];
+}
+
+/**
+ * Menú por rol según los mockups definitivos (07 a 13, 16, 18 y 23). Las rutas que ya no aparecen siguen
+ * existiendo; aquí solo se decide qué ofrece el menú. Las opciones marcadas «NEX-152/153» apuntan a la ruta
+ * existente más cercana hasta que se rediseñe su pantalla.
+ */
+export const GRUPOS: Grupo[] = [
+  {
+    rol: 'master',
+    titulo: 'Master',
+    opciones: [
+      { ruta: '/panel', titulo: 'Plataforma' },
+      { ruta: '/establecimientos', titulo: 'Gimnasios' },
+      { ruta: '/eps', titulo: 'Catálogo de EPS' },
+      { ruta: '/auditoria', titulo: 'Auditoría' }
+    ]
+  },
+  {
+    rol: 'admin',
+    titulo: 'Administrador',
+    opciones: [
+      { ruta: '/panel', titulo: 'Panel' },
+      { ruta: '/personal', titulo: 'Personal y roles' },
+      { ruta: '/clases', titulo: 'Clases y horarios' },
+      { ruta: '/equipos', titulo: 'Equipos' },
+      { ruta: '/planes', titulo: 'Planes y sedes' } // NEX-152/153: hoy son dos pantallas (/planes y /sedes)
+    ],
+    configuracion: [
+      { ruta: '/auditoria', titulo: 'Auditoría' },
+      { ruta: '/apariencia', titulo: 'Apariencia' }
+    ]
+  },
+  {
+    rol: 'staff',
+    titulo: 'Recepción',
+    opciones: [
+      { ruta: '/asistencia', titulo: 'Recepción' }, // NEX-152/153: pantalla 16
+      { ruta: '/clientes', titulo: 'Clientes' },
+      { ruta: '/membresias', titulo: 'Membresías y pagos' }, // NEX-152/153: se une con /pagos
+      { ruta: '/clases', titulo: 'Clases y reservas' },
+      { ruta: '/equipos', titulo: 'Equipos' }
+    ]
+  },
+  {
+    rol: 'trainer',
+    titulo: 'Entrenador',
+    opciones: [
+      { ruta: '/mis-alumnos', titulo: 'Mis alumnos' },
+      { ruta: '/rutinas', titulo: 'Rutinas' },
+      { ruta: '/clases', titulo: 'Mis clases' },
+      { ruta: '/ejercicios', titulo: 'Ejercicios' },
+      { ruta: '/mi-perfil', titulo: 'Perfil' }
+    ]
+  },
+  {
+    rol: 'client',
+    titulo: 'Cliente',
+    opciones: [
+      { ruta: '/inicio', titulo: 'Inicio' },
+      { ruta: '/rutinas', titulo: 'Rutinas' },
+      { ruta: '/clases-reservas', titulo: 'Clases y reservas' },
+      { ruta: '/progreso', titulo: 'Mi progreso' },
+      { ruta: '/mi-perfil', titulo: 'Perfil' }
+    ]
+  }
 ];
+
+export interface GrupoVisible {
+  titulo: string;
+  opciones: Opcion[];
+  esConfiguracion: boolean;
+}
+
+/** Arma el menú de una persona con uno o varios roles: un grupo por rol, sin repetir rutas. */
+export function menuParaRoles(roles: string[]): GrupoVisible[] {
+  const vistas = new Set<string>();
+  const sinRepetir = (lista: Opcion[]) =>
+    lista.filter((o) => {
+      if (vistas.has(o.ruta)) return false;
+      vistas.add(o.ruta);
+      return true;
+    });
+  const salida: GrupoVisible[] = [];
+  for (const g of GRUPOS.filter((x) => roles.includes(x.rol))) {
+    const opciones = sinRepetir(g.opciones);
+    if (opciones.length) salida.push({ titulo: g.titulo, opciones, esConfiguracion: false });
+    const conf = sinRepetir(g.configuracion ?? []);
+    if (conf.length) salida.push({ titulo: 'Configuración', opciones: conf, esConfiguracion: true });
+  }
+  return salida;
+}
 
 const ETIQUETAS_ROL: Record<string, string> = {
   master: 'Master',
   admin: 'Administrador',
-  staff: 'Staff',
+  staff: 'Recepción',
   trainer: 'Entrenador',
   client: 'Cliente'
 };
 
 @Component({
   selector: 'app-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, FormsModule],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, FormsModule, MarcaComponent],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css'
 })
 export class LayoutComponent {
   private readonly auth = inject(AuthService);
+  private readonly sedesApi = inject(SedesService);
   protected readonly sesion = inject(SessionService);
-  protected readonly secciones = computed(() => {
-    const roles = this.sesion.roles();
-    return SECCIONES.filter((s) => s.roles === 'todos' || s.roles.some((r) => roles.includes(r)));
-  });
 
-  protected readonly etiquetaRol = computed(() => {
-    const rol = this.sesion.roles()[0];
-    return rol ? (ETIQUETAS_ROL[rol] ?? rol) : '';
-  });
+  protected readonly grupos = computed(() => menuParaRoles(this.sesion.roles()));
+  /** Con más de un rol cada grupo lleva su rótulo; con uno solo la lista sale plana, como el mockup. */
+  protected readonly conRotulos = computed(() => this.grupos().filter((g) => !g.esConfiguracion).length > 1);
+
+  protected readonly etiquetaRol = computed(() =>
+    this.sesion
+      .roles()
+      .map((r) => ETIQUETAS_ROL[r] ?? r)
+      .join(' · ')
+  );
   protected readonly iniciales = computed(() => {
     const u = this.sesion.usuario();
     return u ? `${u.firstName.charAt(0)}${u.lastName.charAt(0)}`.toUpperCase() : '';
@@ -72,6 +147,8 @@ export class LayoutComponent {
   // Lista de establecimientos propios (GIN-13): solo tiene sentido mostrar el selector con más de uno.
   protected readonly establecimientos = signal<Establecimiento[]>([]);
   protected readonly cambiando = signal(false);
+  /** «Sede · ciudad» solo si el gimnasio tiene una única sede activa (la sesión no conoce una sede). */
+  protected readonly sede = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -81,8 +158,17 @@ export class LayoutComponent {
           (lista) => this.establecimientos.set(lista.length > 1 ? lista : []),
           () => this.establecimientos.set([])
         );
+        // Master no tiene gimnasio activo; los demás roles pueden consultar /branches.
+        this.sedesApi.listar().subscribe({
+          next: (sedes) => {
+            const activas = sedes.filter((s) => s.active);
+            this.sede.set(activas.length === 1 ? `${activas[0].name} · ${activas[0].city}` : null);
+          },
+          error: () => this.sede.set(null)
+        });
       } else {
         this.establecimientos.set([]);
+        this.sede.set(null);
       }
     });
   }

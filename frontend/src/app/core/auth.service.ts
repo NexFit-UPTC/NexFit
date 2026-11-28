@@ -97,10 +97,12 @@ export class AuthService {
   }
 
   /** POST /api/auth/password: contraseña temporal o voluntaria (mínimo 10 caracteres en el servidor). */
-  async cambiarContrasena(actual: string, nueva: string): Promise<void> {
+  /** Con redirigir=false (cambio voluntario desde el Perfil) la persona se queda en la pantalla. */
+  async cambiarContrasena(actual: string, nueva: string, redirigir = true): Promise<void> {
     await firstValueFrom(
       this.http.post<void>('/api/auth/password', { currentPassword: actual, newPassword: nueva })
     );
+    if (!redirigir) return;
     // El servidor ya quitó la marca de cambio pendiente: /me decide el siguiente paso
     // (entrar, o elegir establecimiento si hay varios).
     await this.entrar();

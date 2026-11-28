@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AsignacionesService, Asignacion } from '../core/asignaciones.service';
 import { Ejercicio, EjerciciosService } from '../core/ejercicios.service';
 import { errorDeApi } from '../core/establecimientos.service';
@@ -41,7 +42,7 @@ const CAMPOS_SIMPLES = ['clientMemberId', 'name', 'category', 'level', 'estimate
 /** Rutinas (US-42 a US-44, US-52): el Entrenador las arma, edita y archiva; el Cliente consulta las suyas. */
 @Component({
   selector: 'app-rutinas',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RouterLink],
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
@@ -169,6 +170,22 @@ const CAMPOS_SIMPLES = ['clientMemberId', 'name', 'category', 'level', 'estimate
             </select>
           </label>
         }
+        @if (!esEntrenador()) {
+          <div class="nf-acciones" role="group" aria-label="Estado de la rutina">
+            @for (f of estadosCliente; track f.valor) {
+              <button type="button" [class]="filtroEstado() === f.valor ? 'nf-boton' : 'nf-boton-sec'"
+                      [attr.aria-pressed]="filtroEstado() === f.valor" (click)="filtrar('estado', f.valor)">{{ f.etiqueta }}</button>
+            }
+          </div>
+          <div class="nf-acciones" role="group" aria-label="Categoría">
+            <button type="button" [class]="filtroCategoria() === '' ? 'nf-boton' : 'nf-boton-sec'"
+                    [attr.aria-pressed]="filtroCategoria() === ''" (click)="filtrar('categoria', '')">Todas</button>
+            @for (c of categorias; track c.valor) {
+              <button type="button" [class]="filtroCategoria() === c.valor ? 'nf-boton' : 'nf-boton-sec'"
+                      [attr.aria-pressed]="filtroCategoria() === c.valor" (click)="filtrar('categoria', c.valor)">{{ c.etiqueta }}</button>
+            }
+          </div>
+        } @else {
         <label>
           Categoría
           <select name="filtroCategoria" [ngModel]="filtroCategoria()" (ngModelChange)="filtrar('categoria', $event)">
@@ -186,6 +203,7 @@ const CAMPOS_SIMPLES = ['clientMemberId', 'name', 'category', 'level', 'estimate
             <option value="todas">Todas</option>
           </select>
         </label>
+        }
       </div>
 
       @if (error()) {
@@ -208,7 +226,13 @@ const CAMPOS_SIMPLES = ['clientMemberId', 'name', 'category', 'level', 'estimate
         <p class="nf-ayuda">Cargando…</p>
       } @else if (rutinas().length === 0) {
         <p class="nf-vacio">
-          {{ esEntrenador() ? 'No hay rutinas con esos filtros.' : 'Tu entrenador aún no te ha asignado rutinas.' }}
+          {{
+            esEntrenador()
+              ? 'No hay rutinas con esos filtros.'
+              : filtroEstado() === 'archivadas'
+                ? 'No tienes rutinas archivadas.'
+                : 'Tu entrenador aún no te ha asignado rutinas.'
+          }}
         </p>
       } @else {
         <ul class="nf-rutinas">
@@ -231,13 +255,16 @@ const CAMPOS_SIMPLES = ['clientMemberId', 'name', 'category', 'level', 'estimate
               <p class="nf-ayuda">
                 {{ r.exerciseCount }} {{ r.exerciseCount === 1 ? 'ejercicio' : 'ejercicios' }}
                 @if (r.estimatedMinutes) {
-                  · {{ r.estimatedMinutes }} min
+                  · ≈ {{ r.estimatedMinutes }} min
                 }
                 @if (r.estimatedKcal) {
-                  · {{ r.estimatedKcal }} kcal
+                  · ≈ {{ r.estimatedKcal }} kcal
                 }
               </p>
               <div class="nf-acciones">
+                @if (!esEntrenador() && r.active) {
+                  <a class="nf-boton" [routerLink]="['/rutinas', r.id, 'entrenar']">Empezar</a>
+                }
                 <button type="button" class="nf-boton-sec" (click)="alternarDetalle(r)">
                   {{ abierta()?.id === r.id ? 'Ocultar ejercicios' : 'Ver ejercicios' }}
                 </button>
@@ -266,6 +293,9 @@ const CAMPOS_SIMPLES = ['clientMemberId', 'name', 'category', 'level', 'estimate
             </li>
           }
         </ul>
+        @if (!esEntrenador()) {
+          <p class="nf-ayuda">¿Quieres otra rutina? Pídesela a tu entrenador: él la crea y te la asigna.</p>
+        }
       }
     </section>
   `
@@ -284,6 +314,11 @@ export class RutinasComponent implements OnInit {
     valor,
     etiqueta: ETIQUETA_NIVEL[valor]
   }));
+  protected readonly estadosCliente: { valor: EstadoFiltro; etiqueta: string }[] = [
+    { valor: 'activas', etiqueta: 'Activas' },
+    { valor: 'archivadas', etiqueta: 'Archivadas' },
+    { valor: 'todas', etiqueta: 'Todas' }
+  ];
   protected readonly esEntrenador = computed(() => this.sesion.roles().includes('trainer'));
   protected readonly rutinas = signal<ResumenRutina[]>([]);
   protected readonly alumnos = signal<Asignacion[]>([]);
@@ -315,8 +350,6 @@ export class RutinasComponent implements OnInit {
     if (this.esEntrenador()) {
       this.ejerciciosApi.listar({ active: true }).subscribe((e) => this.ejercicios.set(e));
       this.asignacionesApi.listar({ active: true }).subscribe((a) => this.alumnos.set(a));
-    } else {
-      this.filtroEstado.set('todas');
     }
     this.recargar();
   }
