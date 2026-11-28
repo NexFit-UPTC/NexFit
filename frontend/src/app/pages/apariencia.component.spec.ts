@@ -11,15 +11,15 @@ describe('AparienciaComponent', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement, tema: TestBed.inject(TemaService) };
   }
 
-  it('muestra 3 modos y 7 presets', () => {
+  it('muestra 3 modos y 8 presets (lima + arcoíris)', () => {
     const { el } = montar();
     expect(el.querySelectorAll('.modo').length).toBe(3);
-    expect(el.querySelectorAll('.preset').length).toBe(7);
+    expect(el.querySelectorAll('.preset').length).toBe(8);
   });
 
   it('elegir un preset cambia el acento', () => {
     const { fixture, el, tema } = montar();
-    (el.querySelectorAll('.preset')[2] as HTMLButtonElement).click();
+    (el.querySelectorAll('.preset')[3] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(tema.acento()).toBe('#ffd60a');
   });
@@ -38,7 +38,7 @@ describe('AparienciaComponent', () => {
     expect(tema.acento()).toBe('#ff4d8d');
   });
 
-  it('no avisa con el azul por defecto en ningún modo', () => {
+  it('no avisa con el lima por defecto en ningún modo (mide el texto sobre el acento)', () => {
     const { fixture, el, tema } = montar();
     for (const modo of ['claro', 'oscuro'] as const) {
       tema.cambiarModo(modo);

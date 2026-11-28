@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AuthSplitComponent } from './auth-split.component';
 import { AuthService } from '../core/auth.service';
 import { leerGimnasio } from '../core/gimnasio-preseleccionado';
 import { EstadoSesion, SessionService } from '../core/session.service';
@@ -35,7 +36,7 @@ const CAMPOS: Campo[] = ['documentType', 'documentNumber', 'firstName', 'lastNam
  */
 @Component({
   selector: 'app-registro',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, AuthSplitComponent],
   templateUrl: './registro.component.html',
   styleUrl: './registro.component.css'
 })
