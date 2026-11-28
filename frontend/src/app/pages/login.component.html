@@ -1,12 +1,20 @@
-<app-auth-shell>
-  <h1 class="titulo">Iniciar sesión</h1>
+<app-auth-split
+  imagen="/img/hero-login.svg"
+  [grande]="true"
+  [gimnasio]="gimnasio()"
+  texto="Tu entrenamiento, organizado. Registra tu entrada, reserva clases y sigue la rutina de tu entrenador."
+>
+  <header class="encabezado">
+    <h1 class="titulo">Iniciar sesión</h1>
+    <p class="nf-ayuda">Usa el correo con el que te registraste en NexFit.</p>
+  </header>
 
   @if (sesion.estado() === 'cargando') {
     <p class="nf-ayuda" role="status">Verificando sesión…</p>
   }
 
   @if (cuentaCreada) {
-    <p class="nf-ayuda" role="status">Cuenta creada. Inicia sesión con tu correo y tu contraseña.</p>
+    <p class="aviso" role="status">Cuenta creada. Inicia sesión con tu correo y tu contraseña.</p>
   }
 
   @if (errorGoogle) {
@@ -14,6 +22,19 @@
       No se pudo iniciar sesión con Google. Usa tu correo y contraseña, o entra con la cuenta de Google con la que te registraste en NexFit.
     </p>
   }
+
+  <!-- Navegación completa (no routerLink): el backend redirige a Google; con cuenta entra, sin cuenta va a /completar-registro. -->
+  <a class="google" href="/api/oauth2/authorization/google">
+    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.5v5.4h7.1c4.2-3.8 6.6-9.5 6.6-15.9z" />
+      <path fill="#34A853" d="M24 46c5.9 0 10.900-2 14.500-5.300l-7.100-5.400c-2 1.300-4.500 2.100-7.400 2.100-5.700 0-10.500-3.800-12.200-9H4.500v5.600C8.100 41.200 15.500 46 24 46z" />
+      <path fill="#FBBC05" d="M11.800 28.400c-.4-1.300-.7-2.700-.7-4.400s.3-3 .7-4.400v-5.600H4.500C3 17 2 20.400 2 24s1 7 2.500 10l7.300-5.600z" />
+      <path fill="#EA4335" d="M24 10.600c3.200 0 6.100 1.100 8.400 3.300l6.300-6.300C34.900 4.100 29.900 2 24 2 15.500 2 8.100 6.800 4.500 14l7.300 5.600c1.700-5.200 6.500-9 12.200-9z" />
+    </svg>
+    Continuar con Google
+  </a>
+
+  <p class="separador" aria-hidden="true"><span>o con tu correo</span></p>
 
   <form [formGroup]="form" (ngSubmit)="ingresar()" novalidate>
     @if (error(); as mensaje) {
@@ -53,11 +74,21 @@
         />
         <button
           type="button"
-          class="nf-boton-texto ojo"
+          class="ojo"
           [attr.aria-pressed]="verClave()"
+          [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
           (click)="verClave.set(!verClave())"
         >
-          {{ verClave() ? 'Ocultar' : 'Mostrar' }}
+          @if (verClave()) {
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.1A10.4 10.4 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.700 9.700 0 0 0 4.400-1" />
+            </svg>
+          } @else {
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          }
         </button>
       </div>
       @if (form.controls.password.touched && form.controls.password.invalid) {
@@ -65,17 +96,12 @@
       }
     </div>
 
+    <p class="nf-ayuda">¿Olvidaste tu contraseña? Pide en recepción una contraseña temporal.</p>
+
     <button type="submit" class="nf-boton nf-boton-ancho" [disabled]="enviando()">
-      {{ enviando() ? 'Ingresando…' : 'Ingresar' }}
+      {{ enviando() ? 'Ingresando…' : 'Iniciar sesión' }}
     </button>
   </form>
 
-  <p class="separador" aria-hidden="true"><span>o</span></p>
-
-  <!-- Navegación completa (no routerLink): el backend redirige a Google; con cuenta entra, sin cuenta va a /completar-registro. -->
-  <a class="google" href="/api/oauth2/authorization/google">Continuar con Google</a>
-
-  <p class="nf-ayuda">¿No tienes cuenta? <a routerLink="/registro">Regístrate</a></p>
-
-  <p class="nf-ayuda">¿Olvidaste tu contraseña? Pídele a tu gimnasio que te asigne una contraseña temporal.</p>
-</app-auth-shell>
+  <p class="pie">¿No tienes cuenta? <a routerLink="/registro">Crear cuenta</a></p>
+</app-auth-split>

@@ -3,9 +3,10 @@ import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
-import { guardarGimnasio } from '../core/gimnasio-preseleccionado';
+import { GimnasiosService } from '../core/gimnasios.service';
+import { guardarGimnasio, leerGimnasio } from '../core/gimnasio-preseleccionado';
 import { EstadoSesion, SessionService } from '../core/session.service';
-import { AuthShellComponent } from './auth-shell.component';
+import { AuthSplitComponent } from './auth-split.component';
 
 const DESTINOS: Partial<Record<EstadoSesion, string>> = {
   activa: '/',
@@ -23,7 +24,7 @@ export function mensajeDeLogin(e: unknown): string {
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink, AuthShellComponent],
+  imports: [ReactiveFormsModule, RouterLink, AuthSplitComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
@@ -39,6 +40,8 @@ export class LoginComponent {
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly verClave = signal(false);
+  /** Nombre del gimnasio preseleccionado (?gimnasio), solo para el panel; si falla la consulta no se muestra. */
+  protected readonly gimnasio = signal<string | null>(null);
   protected readonly cuentaCreada: boolean;
   protected readonly errorGoogle: boolean;
 
@@ -49,6 +52,12 @@ export class LoginComponent {
     // Al volver de Google (?google=1 o ?error=google) no viene ?gimnasio: se conserva el guardado antes de salir.
     if (!this.errorGoogle && consulta.get('google') !== '1') {
       guardarGimnasio(consulta.get('gimnasio'));
+    }
+    const preseleccionado = leerGimnasio();
+    if (preseleccionado !== null) {
+      inject(GimnasiosService)
+        .detalle(preseleccionado)
+        .subscribe({ next: (d) => this.gimnasio.set(d.name), error: () => this.gimnasio.set(null) });
     }
     // Quien ya tiene sesión no necesita esta pantalla; reacciona también cuando /api/me responde después de pintar.
     effect(() => {

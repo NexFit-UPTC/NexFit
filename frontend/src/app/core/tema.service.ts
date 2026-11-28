@@ -8,13 +8,14 @@ export interface PresetAcento {
   hex: string;
 }
 
-export const ACENTO_DEFECTO = '#2563eb';
+export const ACENTO_DEFECTO = '#c8f03c';
 export const MODO_DEFECTO: ModoTema = 'sistema';
 export const CLAVE_TEMA = 'nexfit.tema';
 /** Mínimo WCAG AA para texto normal. */
 export const CONTRASTE_MINIMO = 4.5;
 
 export const PRESETS: PresetAcento[] = [
+  { nombre: 'Lima', hex: '#c8f03c' },
   { nombre: 'Rojo', hex: '#d62828' },
   { nombre: 'Naranja', hex: '#ff8a1f' },
   { nombre: 'Amarillo', hex: '#ffd60a' },
@@ -24,7 +25,7 @@ export const PRESETS: PresetAcento[] = [
   { nombre: 'Violeta', hex: '#7c3aed' }
 ];
 
-const OSCURO = '#11151a';
+const OSCURO = '#12151a';
 const BLANCO = '#ffffff';
 
 /** Acepta "#abc" o "#aabbcc" (con o sin #) y devuelve "#aabbcc" en minúsculas, o null si no es válido. */
