@@ -219,7 +219,7 @@ describe('LoginComponent', () => {
       expect(abrirCon({ error: 'otro' }).querySelector('[role=alert]')).toBeNull();
     });
 
-    it.each<Record<string, string>>([{ error: 'google' }, { google: '1' }])('al volver de Google (%o) conserva el gimnasio guardado', (parametros) => {
+    it.each([{ error: 'google' }, { google: '1' }])('al volver de Google (%o) conserva el gimnasio guardado', (parametros) => {
       sessionStorage.setItem('nexfit.gimnasio', '7');
       abrirCon(parametros);
       expect(sessionStorage.getItem('nexfit.gimnasio')).toBe('7');
