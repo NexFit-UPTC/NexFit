@@ -93,6 +93,13 @@ function reloj(segundos: number): string {
       display: grid;
       gap: var(--espacio-1);
     }
+    .pendientes {
+      margin-bottom: var(--espacio-3);
+    }
+    .pendientes strong,
+    .pendientes .nf-ayuda {
+      display: block;
+    }
     .pendientes button {
       display: flex;
       align-items: center;

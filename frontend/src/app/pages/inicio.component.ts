@@ -94,6 +94,10 @@ function diaDe(iso: string): string {
       font-weight: 700;
       line-height: 1.1;
     }
+    .nf-proximas strong,
+    .nf-proximas .nf-ayuda {
+      display: block;
+    }
     .lista-ejercicios {
       margin: 0;
       padding: 0;

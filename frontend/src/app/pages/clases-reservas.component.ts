@@ -118,6 +118,12 @@ function instante(fecha: string): string {
       padding: var(--espacio-2) 0;
       border-top: 1px solid var(--borde);
     }
+    .reserva strong,
+    .reserva .nf-ayuda,
+    .clase strong,
+    .clase .nf-ayuda {
+      display: block;
+    }
     .reserva:first-child {
       border-top: 0;
     }

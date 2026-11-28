@@ -22,6 +22,10 @@ const RANGOS = [
   selector: 'app-progreso',
   imports: [FormsModule, DatePipe, DecimalPipe],
   styles: `
+    /* La primera tarjeta es oscura: el texto de ayuda usa el tono suave del menú para mantener el contraste. */
+    .nf-indicadores > .nf-indicador:first-child .nf-ayuda {
+      color: var(--lateral-suave);
+    }
     .grafica {
       width: 100%;
       max-width: 720px;
