@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -32,7 +33,7 @@ export function mensajeDeCambio(e: unknown): string {
 /** Cambio de contraseña: obligatorio con una temporal (US-02) y voluntario desde el menú. */
 @Component({
   selector: 'app-cambiar-contrasena',
-  imports: [ReactiveFormsModule, RouterLink, AuthShellComponent],
+  imports: [ReactiveFormsModule, RouterLink, AuthShellComponent, NgTemplateOutlet],
   templateUrl: './cambiar-contrasena.component.html',
   styleUrl: './cambiar-contrasena.component.css'
 })
@@ -40,6 +41,9 @@ export class CambiarContrasenaComponent {
   private readonly auth = inject(AuthService);
   private readonly sesion = inject(SessionService);
 
+  /** Dentro de las pestañas del Perfil: sin marco de acceso, sin título propio y sin salir de la pantalla. */
+  readonly embebido = input(false);
+  protected readonly exito = signal(false);
   protected readonly minimo = MIN_CONTRASENA;
   protected readonly obligatorio = computed(() => this.sesion.estado() === 'cambiar-contrasena');
   protected readonly form = inject(NonNullableFormBuilder).group(
@@ -62,9 +66,14 @@ export class CambiarContrasenaComponent {
     }
     this.enviando.set(true);
     this.error.set(null);
+    this.exito.set(false);
     const { actual, nueva } = this.form.getRawValue();
     try {
-      await this.auth.cambiarContrasena(actual, nueva);
+      await this.auth.cambiarContrasena(actual, nueva, !this.embebido());
+      if (this.embebido()) {
+        this.exito.set(true);
+        this.form.reset();
+      }
     } catch (e) {
       this.error.set(mensajeDeCambio(e));
     } finally {

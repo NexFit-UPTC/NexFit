@@ -39,6 +39,10 @@ export class EjerciciosService {
     return this.http.get<Ejercicio[]>('/api/exercises', { params });
   }
 
+  detalle(id: number): Observable<Ejercicio> {
+    return this.http.get<Ejercicio>(`/api/exercises/${id}`);
+  }
+
   crear(datos: DatosEjercicio): Observable<Ejercicio> {
     return this.http.post<Ejercicio>('/api/exercises', datos);
   }

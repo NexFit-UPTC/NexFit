@@ -46,7 +46,10 @@ export const routes: Routes = [
       { path: 'rutinas', loadComponent: () => import('./pages/rutinas.component').then((m) => m.RutinasComponent), canActivate: [rutinasGuard] },
       { path: 'inicio', loadComponent: () => import('./pages/inicio.component').then((m) => m.InicioComponent), canActivate: [clienteGuard] },
       { path: 'progreso', loadComponent: () => import('./pages/progreso.component').then((m) => m.ProgresoComponent), canActivate: [clienteGuard] },
-      { path: 'peso', loadComponent: () => import('./pages/peso.component').then((m) => m.PesoComponent), canActivate: [clienteGuard] },
+      // «Mi peso» ahora vive dentro de «Mi progreso» (mockup 11).
+      { path: 'peso', redirectTo: 'progreso', pathMatch: 'full' },
+      { path: 'rutinas/:id/entrenar', loadComponent: () => import('./pages/entrenar.component').then((m) => m.EntrenarComponent), canActivate: [clienteGuard] },
+      { path: 'clases-reservas', loadComponent: () => import('./pages/clases-reservas.component').then((m) => m.ClasesReservasComponent), canActivate: [clienteGuard] },
       { path: 'ejercicios', loadComponent: () => import('./pages/ejercicios.component').then((m) => m.EjerciciosComponent) },
       { path: 'reservas', loadComponent: () => import('./pages/reservas.component').then((m) => m.ReservasComponent) },
       { path: 'asistencia', loadComponent: () => import('./pages/asistencia.component').then((m) => m.AsistenciaComponent) },

@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -39,7 +40,7 @@ describe('RutinasComponent', () => {
 
   async function montar(roles: string[], lista: object[] = [resumen, archivada]) {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     TestBed.inject(SessionService).roles.set(roles);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(RutinasComponent);
@@ -50,7 +51,7 @@ describe('RutinasComponent', () => {
       http.expectOne((r) => r.url === '/api/trainer-assignments' && r.params.get('active') === 'true').flush([alumna]);
       http.expectOne((r) => r.url === '/api/routines' && r.params.get('active') === 'true').flush(lista);
     } else {
-      http.expectOne((r) => r.url === '/api/routines' && !r.params.has('active')).flush(lista);
+      http.expectOne((r) => r.url === '/api/routines' && r.params.get('active') === 'true').flush(lista);
     }
     await estabilizar();
   }
@@ -95,6 +96,24 @@ describe('RutinasComponent', () => {
     expect(el().textContent).toContain('Vieja');
     expect(el().textContent).not.toContain('Editar');
     expect(el().textContent).not.toContain('Archivar');
+  });
+
+  it('el Cliente empieza una rutina activa desde su tarjeta y no desde una archivada', async () => {
+    await montar(['client']);
+    const enlaces = Array.from(el().querySelectorAll<HTMLAnchorElement>('a.nf-boton')).map((a) => a.getAttribute('href'));
+    expect(enlaces).toEqual(['/rutinas/1/entrenar']);
+  });
+
+  it('el Cliente cambia entre Activas, Archivadas y Todas y la categoría, y el servidor filtra', async () => {
+    await montar(['client']);
+    clic('Archivadas');
+    http.expectOne((r) => r.url === '/api/routines' && r.params.get('active') === 'false').flush([archivada]);
+    await estabilizar();
+    expect(el().querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe('Archivadas');
+    clic('Cardio');
+    http.expectOne((r) => r.url === '/api/routines' && r.params.get('active') === 'false' && r.params.get('category') === 'cardio').flush([]);
+    await estabilizar();
+    expect(el().querySelector('.nf-vacio')?.textContent).toContain('No tienes rutinas archivadas');
   });
 
   it('avisa cuando no hay rutinas', async () => {

@@ -33,7 +33,7 @@ describe('ProgresoComponent', () => {
     fixture.detectChanges();
   }
 
-  async function montar(rutinas: object[] = [rutina], p: object = progreso, hist: object[] = historial) {
+  async function montar(rutinas: object[] = [rutina], p: object = progreso, hist: object[] = historial, pesos: object[] = []) {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
@@ -41,6 +41,7 @@ describe('ProgresoComponent', () => {
     fixture.detectChanges();
     http.expectOne({ method: 'GET', url: '/api/my-progress' }).flush(p);
     http.expectOne({ method: 'GET', url: '/api/workouts' }).flush(hist);
+    http.expectOne({ method: 'GET', url: '/api/body-weight' }).flush(pesos);
     http.expectOne((r) => r.url === '/api/routines' && r.params.get('active') === 'true').flush(rutinas);
     await estabilizar();
   }
@@ -74,6 +75,57 @@ describe('ProgresoComponent', () => {
     expect(el().querySelector<HTMLProgressElement>('progress')!.value).toBe(50);
     expect(el().textContent).toContain('06/11/2026');
     expect(el().textContent).toContain('1 de 2');
+  });
+
+  it('dibuja el peso corporal con el último registro y el cambio desde el primero', async () => {
+    await montar([rutina], progreso, historial, [
+      { id: 1, measuredOn: '2026-09-20', weightKg: 66.1 },
+      { id: 2, measuredOn: '2026-10-20', weightKg: 65.0 },
+      { id: 3, measuredOn: '2026-11-05', weightKg: 64.2 }
+    ]);
+    expect(el().querySelector('[data-testid="peso-actual"]')?.textContent).toContain('64.2');
+    expect(el().querySelector('[data-testid="peso-cambio"]')?.textContent).toContain('-1.9 kg desde el primer registro');
+    expect(el().querySelectorAll('svg.grafica circle')).toHaveLength(3);
+    clic('6 meses');
+    await estabilizar();
+    expect(el().querySelector('[aria-label="Rango del gráfico"] [aria-pressed="true"]')?.textContent?.trim()).toBe('6 meses');
+  });
+
+  it('el rango de 3 meses deja fuera los registros más viejos', async () => {
+    await montar([rutina], progreso, historial, [
+      { id: 1, measuredOn: '2026-05-01', weightKg: 70 },
+      { id: 2, measuredOn: '2026-10-20', weightKg: 65 },
+      { id: 3, measuredOn: '2026-11-05', weightKg: 64 }
+    ]);
+    expect(el().querySelectorAll('svg.grafica circle')).toHaveLength(2);
+    clic('Todo');
+    await estabilizar();
+    expect(el().querySelectorAll('svg.grafica circle')).toHaveLength(3);
+  });
+
+  it('sin registros de peso invita a guardar el primero y valida el rango antes de enviar', async () => {
+    await montar();
+    expect(el().textContent).toContain('Aún no has registrado tu peso');
+    expect(el().querySelector('svg.grafica')).toBeNull();
+    const c = fixture.componentInstance as unknown as { pesoNuevo: number | null; guardarPeso(): void };
+    c.pesoNuevo = 5;
+    c.guardarPeso();
+    await estabilizar();
+    expect(el().textContent).toContain('El peso va de 20 a 500 kg.');
+  });
+
+  it('guarda el peso con POST /body-weight y recarga la evolución', async () => {
+    await montar();
+    const c = fixture.componentInstance as unknown as { pesoNuevo: number | null; guardarPeso(): void };
+    c.pesoNuevo = 64.2;
+    c.guardarPeso();
+    const post = http.expectOne({ method: 'POST', url: '/api/body-weight' });
+    expect(post.request.body).toEqual({ weightKg: 64.2 });
+    post.flush({ id: 1, measuredOn: '2026-11-07', weightKg: 64.2 });
+    http.expectOne({ method: 'GET', url: '/api/body-weight' }).flush([{ id: 1, measuredOn: '2026-11-07', weightKg: 64.2 }]);
+    await estabilizar();
+    expect(el().textContent).toContain('Peso guardado.');
+    expect(el().querySelector('[data-testid="peso-actual"]')?.textContent).toContain('64.2');
   });
 
   it('invita a empezar cuando la racha es cero y no hay meta', async () => {

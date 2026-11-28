@@ -1,18 +1,52 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EntrenamientosService, Progreso, ResumenEntrenamiento } from '../core/entrenamientos.service';
+import { EntrenamientosService, Progreso, RegistroPeso, ResumenEntrenamiento } from '../core/entrenamientos.service';
 import { errorDeApi } from '../core/establecimientos.service';
 import { imagenEjercicio } from '../core/imagenes';
 import { ResumenRutina, Rutina, RutinasService } from '../core/rutinas.service';
 
 const METAS = [1, 2, 3, 4, 5, 6, 7];
+const ANCHO = 640;
+const ALTO = 220;
+const MARGEN = 28;
+const RANGOS = [
+  { meses: 3, etiqueta: '3 meses' },
+  { meses: 6, etiqueta: '6 meses' },
+  { meses: 0, etiqueta: 'Todo' }
+];
 
 /** «Mi progreso» (US-53, US-54): racha, meta semanal, registro de entrenamientos e historial del Cliente. */
 @Component({
   selector: 'app-progreso',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, DecimalPipe],
+  styles: `
+    .grafica {
+      width: 100%;
+      max-width: 720px;
+      height: auto;
+    }
+    .grafica polyline {
+      fill: none;
+      stroke: var(--texto);
+      stroke-width: 2.5;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .grafica circle {
+      fill: var(--acento);
+      stroke: var(--texto);
+      stroke-width: 1.5;
+    }
+    .grafica .guia {
+      stroke: var(--borde);
+    }
+    .grafica text {
+      fill: var(--texto-suave);
+      font-size: 11px;
+    }
+  `,
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
@@ -65,8 +99,71 @@ const METAS = [1, 2, 3, 4, 5, 6, 7];
         </div>
       }
 
+      <section class="nf-tarjeta" aria-labelledby="t-peso">
+        <div class="nf-cabecera">
+          <h2 id="t-peso">Peso corporal</h2>
+          <div class="nf-acciones" role="group" aria-label="Rango del gráfico">
+            @for (r of rangos; track r.meses) {
+              <button type="button" [class]="rango() === r.meses ? 'nf-boton' : 'nf-boton-sec'"
+                [attr.aria-pressed]="rango() === r.meses" (click)="rango.set(r.meses)">{{ r.etiqueta }}</button>
+            }
+          </div>
+        </div>
+        @if (errorPeso()) {
+          <p class="nf-alerta" role="alert">{{ errorPeso() }}</p>
+        }
+        @if (ultimoPeso(); as u) {
+          <p class="nf-indicador-valor" data-testid="peso-actual">{{ u.weightKg | number: '1.0-1' }} <small>kg</small></p>
+          @if (cambioPeso() !== null) {
+            <p class="nf-ayuda" data-testid="peso-cambio">
+              {{ cambioPeso()! > 0 ? '+' : '' }}{{ cambioPeso()! | number: '1.0-1' }} kg desde el primer registro
+            </p>
+          }
+        } @else if (!cargandoPeso()) {
+          <p class="nf-vacio">Aún no has registrado tu peso. Guarda el primero aquí abajo.</p>
+        }
+        @if (grafica(); as g) {
+          <svg class="grafica" [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" role="img"
+            [attr.aria-label]="'Evolución del peso, de ' + g.min + ' a ' + g.max + ' kg'">
+            <line [attr.x1]="margen" [attr.x2]="ancho - margen" [attr.y1]="margen" [attr.y2]="margen" class="guia" />
+            <line [attr.x1]="margen" [attr.x2]="ancho - margen" [attr.y1]="alto - margen" [attr.y2]="alto - margen" class="guia" />
+            <polyline [attr.points]="g.linea" />
+            @for (p of g.puntos; track p.x) {
+              <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4.5"><title>{{ p.etiqueta }}</title></circle>
+            }
+            <text x="4" [attr.y]="margen - 6">{{ g.max }} kg</text>
+            <text x="4" [attr.y]="alto - margen + 16">{{ g.min }} kg</text>
+          </svg>
+        } @else if (ultimoPeso()) {
+          <p class="nf-ayuda">Con dos registros o más en el rango se dibuja tu evolución.</p>
+        }
+        <form (ngSubmit)="guardarPeso()" novalidate>
+          <div class="nf-rejilla">
+            <label>
+              Peso (kg)
+              <input name="peso" type="number" step="0.1" min="20" max="500" [(ngModel)]="pesoNuevo" />
+            </label>
+            <label>
+              Fecha (hoy por defecto)
+              <input name="fechaPeso" type="date" [max]="progreso()?.today ?? ''" [(ngModel)]="fechaPeso" />
+            </label>
+          </div>
+          @if (errorPesoFormulario()) {
+            <p class="nf-error-campo" role="alert">{{ errorPesoFormulario() }}</p>
+          }
+          @if (exitoPeso()) {
+            <p class="nf-ayuda" role="status">{{ exitoPeso() }}</p>
+          }
+          <p class="nf-ayuda">Si ya registraste un peso ese día, el nuevo lo reemplaza.</p>
+          <div class="nf-acciones">
+            <button type="submit" class="nf-boton" [disabled]="guardandoPeso()">Guardar peso</button>
+          </div>
+        </form>
+      </section>
+
       <form class="nf-tarjeta" (ngSubmit)="registrar()" novalidate>
         <h2>Registrar un entrenamiento</h2>
+        <p class="nf-ayuda">¿Entrenaste fuera de la app? Márcalo aquí. Para entrenar con cronómetro, empieza una rutina desde Inicio.</p>
         @if (rutinas().length === 0) {
           <p class="nf-ayuda">Cuando tu entrenador te asigne una rutina podrás registrar tus entrenamientos aquí.</p>
         } @else {
@@ -161,12 +258,59 @@ export class ProgresoComponent implements OnInit {
     return p?.weeklyGoal ? Math.min(100, Math.round((p.weekCount / p.weeklyGoal) * 100)) : 0;
   });
 
+  protected readonly rangos = RANGOS;
+  protected readonly ancho = ANCHO;
+  protected readonly alto = ALTO;
+  protected readonly margen = MARGEN;
+  protected readonly pesos = signal<RegistroPeso[]>([]);
+  protected readonly rango = signal(3);
+  protected readonly cargandoPeso = signal(true);
+  protected readonly guardandoPeso = signal(false);
+  protected readonly errorPeso = signal<string | null>(null);
+  protected readonly errorPesoFormulario = signal<string | null>(null);
+  protected readonly exitoPeso = signal<string | null>(null);
+  protected readonly ultimoPeso = computed(() => this.pesos().at(-1) ?? null);
+  protected readonly cambioPeso = computed(() => {
+    const r = this.pesos();
+    return r.length < 2 ? null : Math.round((r[r.length - 1].weightKg - r[0].weightKg) * 10) / 10;
+  });
+  /** Registros dentro del rango elegido, contado hacia atrás desde hoy (0 = todo). */
+  private readonly enRango = computed(() => {
+    const meses = this.rango();
+    const r = this.pesos();
+    if (meses === 0) return r;
+    const hoy = this.progreso()?.today ?? new Date().toISOString().slice(0, 10);
+    const [a, m, d] = hoy.split('-').map(Number);
+    const desde = new Date(Date.UTC(a, m - 1 - meses, d)).toISOString().slice(0, 10);
+    return r.filter((x) => x.measuredOn >= desde);
+  });
+  protected readonly grafica = computed(() => {
+    const r = this.enRango();
+    if (r.length < 2) return null;
+    const kg = r.map((x) => x.weightKg);
+    const min = Math.min(...kg);
+    const max = Math.max(...kg);
+    const rangoKg = max - min || 1;
+    const dia = (f: string) => new Date(f + 'T00:00:00Z').getTime();
+    const t0 = dia(r[0].measuredOn);
+    const span = dia(r[r.length - 1].measuredOn) - t0 || 1;
+    const puntos = r.map((x) => ({
+      x: Math.round(MARGEN + 40 + ((dia(x.measuredOn) - t0) / span) * (ANCHO - 2 * MARGEN - 40)),
+      y: Math.round(ALTO - MARGEN - ((x.weightKg - min) / rangoKg) * (ALTO - 2 * MARGEN)),
+      etiqueta: `${x.measuredOn}: ${x.weightKg} kg`
+    }));
+    return { min, max, puntos, linea: puntos.map((p) => `${p.x},${p.y}`).join(' ') };
+  });
+
+  protected pesoNuevo: number | null = null;
+  protected fechaPeso = '';
   protected fecha = '';
   protected imagen = imagenEjercicio;
 
   ngOnInit() {
     this.cargarProgreso();
     this.cargarHistorial();
+    this.cargarPesos();
     this.rutinasApi.listar({ active: true }).subscribe({
       next: (r) => this.rutinas.set(r),
       error: (e: HttpErrorResponse) => this.error.set(errorDeApi(e).mensaje)
@@ -234,6 +378,42 @@ export class ProgresoComponent implements OnInit {
       error: (e: HttpErrorResponse) => {
         this.guardando.set(false);
         this.errorFormulario.set(errorDeApi(e).mensaje);
+      }
+    });
+  }
+
+  protected guardarPeso() {
+    this.errorPesoFormulario.set(null);
+    this.exitoPeso.set(null);
+    if (this.pesoNuevo === null || this.pesoNuevo < 20 || this.pesoNuevo > 500) {
+      this.errorPesoFormulario.set('El peso va de 20 a 500 kg.');
+      return;
+    }
+    this.guardandoPeso.set(true);
+    this.api.guardarPeso(this.pesoNuevo, this.fechaPeso || undefined).subscribe({
+      next: () => {
+        this.guardandoPeso.set(false);
+        this.exitoPeso.set('Peso guardado.');
+        this.pesoNuevo = null;
+        this.fechaPeso = '';
+        this.cargarPesos();
+      },
+      error: (e: HttpErrorResponse) => {
+        this.guardandoPeso.set(false);
+        this.errorPesoFormulario.set(errorDeApi(e).mensaje);
+      }
+    });
+  }
+
+  private cargarPesos() {
+    this.api.pesos().subscribe({
+      next: (r) => {
+        this.pesos.set(r);
+        this.cargandoPeso.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.errorPeso.set(errorDeApi(e).mensaje);
+        this.cargandoPeso.set(false);
       }
     });
   }
