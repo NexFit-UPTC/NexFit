@@ -29,7 +29,27 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
       # Compila y ejecuta las pruebas (Testcontainers usa el Docker del runner)
+      # Con JaCoCo (NEX-134): verify también genera el reporte en target/site/jacoco
       - run: mvn -B verify
+      - name: Publicar la cobertura del backend
+        run: |
+          {
+            echo "### Cobertura del backend (JaCoCo)"
+            echo
+            echo "| Métrica | Cobertura |"
+            echo "| --- | --- |"
+            awk -F, 'NR > 1 { im += $4; ic += $5; bm += $6; bc += $7; lm += $8; lc += $9; mm += $12; mc += $13 }
+              END {
+                printf "| Líneas | %.1f %% (%d de %d) |\n", 100 * lc / (lc + lm), lc, lc + lm
+                printf "| Ramas | %.1f %% (%d de %d) |\n", 100 * bc / (bc + bm), bc, bc + bm
+                printf "| Métodos | %.1f %% (%d de %d) |\n", 100 * mc / (mc + mm), mc, mc + mm
+              }' target/site/jacoco/jacoco.csv
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend
+          path: backend/target/site/jacoco
+          retention-days: 14
 
   frontend:
     name: frontend
@@ -47,3 +67,22 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      # Las pruebas del frontend corren en el CI y miden cobertura (NEX-134)
+      - run: npm test -- --watch=false --coverage
+      - name: Publicar la cobertura del frontend
+        run: |
+          {
+            echo "### Cobertura del frontend (Vitest)"
+            echo
+            echo "| Métrica | Cobertura |"
+            echo "| --- | --- |"
+            jq -r '.total | "| Sentencias | \(.statements.pct) % (\(.statements.covered) de \(.statements.total)) |",
+              "| Ramas | \(.branches.pct) % (\(.branches.covered) de \(.branches.total)) |",
+              "| Funciones | \(.functions.pct) % (\(.functions.covered) de \(.functions.total)) |",
+              "| Líneas | \(.lines.pct) % (\(.lines.covered) de \(.lines.total)) |"' coverage/nexfit/coverage-summary.json
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-frontend
+          path: frontend/coverage/nexfit
+          retention-days: 14
