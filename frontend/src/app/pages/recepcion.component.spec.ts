@@ -39,7 +39,7 @@ describe('RecepcionComponent', () => {
     await estabilizar();
   }
 
-  async function buscar(texto: string, respuesta: object[]) {
+  async function buscar(texto: string, respuesta: object[], sinFiltro?: object[]) {
     const entrada = el().querySelector<HTMLInputElement>('input[type="search"]')!;
     entrada.value = texto;
     entrada.dispatchEvent(new Event('input'));
@@ -48,6 +48,11 @@ describe('RecepcionComponent', () => {
     expect(req.request.params.get('q')).toBe(texto);
     expect(req.request.params.get('active')).toBe('true');
     req.flush({ content: respuesta, page: 0, size: 5, totalElements: respuesta.length, totalPages: 1 });
+    if (sinFiltro) {
+      // Sin activos se consulta de nuevo sin el filtro para distinguir «no existe» de «afiliación inactiva».
+      const otra = http.expectOne((r) => r.url === '/api/clients' && r.params.get('active') === null);
+      otra.flush({ content: sinFiltro, page: 0, size: 1, totalElements: sinFiltro.length, totalPages: 1 });
+    }
     await estabilizar();
   }
 
@@ -123,10 +128,18 @@ describe('RecepcionComponent', () => {
     expect(el().querySelector('.ficha .nf-alerta')?.textContent).toContain('no tiene membresía');
   });
 
-  it('avisa cuando nadie coincide con la búsqueda', async () => {
+  it('NEX-159: sin ningún cliente con ese dato dice que no existe en este gimnasio', async () => {
     await montar();
-    await buscar('999', []);
-    expect(el().querySelector('.nf-vacio')?.textContent).toContain('No hay clientes activos');
+    await buscar('999', [], []);
+    expect(el().querySelector('.nf-vacio')?.textContent).toContain('No existe un cliente con ese documento o nombre en este gimnasio');
+  });
+
+  it('NEX-159: si existe pero con la afiliación inactiva lo dice, sin inventar otro gimnasio', async () => {
+    await montar();
+    await buscar('888', [], [{ ...LAURA, active: false }]);
+    const texto = el().querySelector('.nf-vacio')?.textContent ?? '';
+    expect(texto).toContain('afiliación a este gimnasio está inactiva');
+    expect(texto).not.toContain('otro gimnasio');
   });
 
   it('registra la salida de una entrada abierta y recarga', async () => {

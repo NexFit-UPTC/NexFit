@@ -35,9 +35,9 @@ describe('inicioGuard y destinoPorRol', () => {
     expect(destino(['master'])).toBe('panel');
     expect(destino(['admin'])).toBe('panel');
     expect(destino(['client'])).toBe('inicio');
-    expect(destino(['client', 'trainer'])).toBe('mi-perfil');
-    expect(destino(['trainer'])).toBe('mi-perfil');
-    expect(destino(['staff'])).toBe('mi-perfil');
+    expect(destino(['client', 'trainer'])).toBe('mis-alumnos');
+    expect(destino(['trainer'])).toBe('mis-alumnos');
+    expect(destino(['staff'])).toBe('recepcion');
   });
 
   it('CA1/CA5: «/» y el detalle son públicos; el layout (/panel) exige sesión', () => {

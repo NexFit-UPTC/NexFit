@@ -1,5 +1,8 @@
-<aside class="lateral">
-  <app-marca class="marca" [tamano]="36" [sobreOscuro]="true" />
+<aside class="lateral" id="menu-lateral">
+  <button type="button" class="alternar" [attr.aria-expanded]="!contraido()" aria-controls="menu-lateral"
+          [attr.aria-label]="contraido() ? 'Expandir menú lateral' : 'Contraer menú lateral'" (click)="alternarMenu()">
+    <app-marca class="marca" [tamano]="36" [nombre]="!contraido()" [sobreOscuro]="true" />
+  </button>
   <p class="rol">{{ etiquetaRol() }}</p>
   @if (sesion.establecimiento(); as est) {
     @if (establecimientos().length > 1) {
@@ -21,12 +24,20 @@
   }
   <nav aria-label="Secciones">
     @for (g of grupos(); track g.titulo) {
-      <div class="grupo" role="group" [attr.aria-label]="g.titulo">
-        @if (g.esConfiguracion || conRotulos()) {
+      <div class="grupo" [class.cuenta]="g.esCuenta" role="group" [attr.aria-label]="g.titulo">
+        @if (g.esConfiguracion || (conRotulos() && !g.esCuenta)) {
           <p class="grupo-titulo" aria-hidden="true">{{ g.titulo }}</p>
         }
         @for (o of g.opciones; track o.ruta) {
-          <a [routerLink]="o.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page">{{ o.titulo }}</a>
+          <a [routerLink]="o.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page" [attr.title]="contraido() ? o.titulo : null">
+            <svg class="icono" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              @for (d of icono(o.ruta); track $index) {
+                <path [attr.d]="d" />
+              }
+            </svg>
+            <span class="texto">{{ o.titulo }}</span>
+          </a>
         }
       </div>
     }
@@ -41,7 +52,15 @@
         </span>
       </a>
     }
-    <button type="button" class="salir" (click)="cerrarSesion()">Cerrar sesión</button>
+    <button type="button" class="salir" (click)="cerrarSesion()" [attr.title]="contraido() ? 'Cerrar sesión' : null">
+      <svg class="icono" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @for (d of iconoSalir; track $index) {
+          <path [attr.d]="d" />
+        }
+      </svg>
+      <span class="texto">Cerrar sesión</span>
+    </button>
   </div>
 </aside>
 <main>

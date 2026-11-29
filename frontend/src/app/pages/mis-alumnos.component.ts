@@ -6,8 +6,10 @@ import { RouterLink } from '@angular/router';
 import { Alumno, AsignacionesService } from '../core/asignaciones.service';
 import { Clase, ClasesService } from '../core/clases.service';
 import { errorDeApi } from '../core/establecimientos.service';
+import { fechaLarga } from '../core/fechas-gimnasio';
+import { SessionService } from '../core/session.service';
 
-type Filtro = 'todos' | 'con-rutina' | 'sin-rutina' | 'ausentes';
+type Filtro = 'todos' | 'hoy' | 'con-rutina' | 'sin-rutina' | 'ausentes';
 
 const ZONA = 'America/Bogota';
 const DIA_MS = 86_400_000;
@@ -105,6 +107,19 @@ function sumarDias(fecha: string, dias: number): string {
       align-items: center;
       gap: var(--espacio-12);
     }
+    .bloque {
+      display: block;
+    }
+    /* Ancla el texto solo para lectores: si no, su posición absoluta ensancha la página en 360 px. */
+    .nf-tabla-envoltorio {
+      position: relative;
+    }
+    .crear {
+      display: grid;
+      gap: var(--espacio-1);
+      justify-items: end;
+      text-align: right;
+    }
     .alumno-cabecera h2 {
       margin: 0;
       font-size: 1.0625rem;
@@ -150,11 +165,40 @@ function sumarDias(fecha: string, dias: number): string {
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
-        <h1>Mis alumnos</h1>
-        <a class="nf-boton" routerLink="/rutinas/nueva">Crear rutina</a>
+        <div>
+          <p class="nf-fecha">{{ fechaHoy }}</p>
+          <h1>Mis alumnos</h1>
+          @if (sesion.usuario(); as u) {
+            <p class="nf-ayuda">Hola, {{ u.firstName }}</p>
+          }
+        </div>
+        <div class="crear">
+          <a class="nf-boton" routerLink="/rutinas/nueva">Crear rutina</a>
+          <span class="nf-ayuda">Cada rutina es para un alumno: lo eliges al crearla.</span>
+        </div>
       </div>
       @if (error()) {
         <p class="nf-alerta" role="alert">{{ error() }}</p>
+      }
+      @if (!cargando() && alumnos().length > 0) {
+        <div class="nf-indicadores" aria-label="Resumen de tus alumnos" role="group">
+          <div class="nf-indicador">
+            <span class="nf-indicador-valor">{{ alumnos().length }}</span>
+            <span class="nf-indicador-nombre">Alumnos activos · asignados a ti</span>
+          </div>
+          <div class="nf-indicador">
+            <span class="nf-indicador-valor">{{ entraronHoy() }}</span>
+            <span class="nf-indicador-nombre">Entraron hoy · según su última entrada</span>
+          </div>
+          <div class="nf-indicador">
+            <span class="nf-indicador-valor">{{ sinRutina() }}</span>
+            <span class="nf-indicador-nombre">Sin rutina activa · asígnales una</span>
+          </div>
+          <div class="nf-indicador">
+            <span class="nf-indicador-valor">{{ clases().length }}</span>
+            <span class="nf-indicador-nombre">Clases hoy en el gimnasio</span>
+          </div>
+        </div>
       }
       <div class="cuerpo">
         <div>
@@ -169,7 +213,7 @@ function sumarDias(fecha: string, dias: number): string {
               <ul class="filtros" aria-label="Filtrar alumnos">
                 @for (f of filtros(); track f.valor) {
                   <li>
-                    <button type="button" [attr.aria-pressed]="filtro() === f.valor" (click)="filtro.set(f.valor)">
+                    <button type="button" [attr.aria-pressed]="filtro() === f.valor" [attr.aria-label]="f.lectura + ': ' + f.cuenta" (click)="filtro.set(f.valor)">
                       {{ f.etiqueta }} <span class="cuenta">{{ f.cuenta }}</span>
                     </button>
                   </li>
@@ -179,36 +223,46 @@ function sumarDias(fecha: string, dias: number): string {
             @if (visibles().length === 0) {
               <p class="nf-vacio">Ningún alumno coincide con la búsqueda o el filtro.</p>
             } @else {
-              <ul class="alumnos">
-                @for (a of visibles(); track a.memberId) {
-                  <li class="nf-tarjeta alumno">
-                    <div class="alumno-cabecera">
-                      <span class="nf-avatar" aria-hidden="true">{{ iniciales(a.name) }}</span>
-                      <h2>
-                        <a [routerLink]="['/mis-alumnos', a.memberId]">{{ a.name }}</a>
-                      </h2>
-                    </div>
-                    <p class="nf-ayuda">{{ a.age !== null ? a.age + ' años' : 'Edad no registrada' }}</p>
-                    <p>
-                      <span class="nf-insignia" [class.exito]="a.activeRoutines > 0">
-                        {{ a.activeRoutines }} {{ a.activeRoutines === 1 ? 'rutina activa' : 'rutinas activas' }}
-                      </span>
-                    </p>
-                    <p class="nf-ayuda">
-                      Última asistencia:
-                      {{ a.lastCheckIn ? (a.lastCheckIn | date: 'dd/MM/yyyy') : 'sin asistencias' }}
-                    </p>
-                    @if (a.emergencyContact; as c) {
-                      <p>
-                        <strong>Emergencia:</strong> {{ c.fullName }} ({{ c.relationship }})
-                        <a [href]="'tel:' + c.phone">{{ c.phone }}</a>
-                      </p>
-                    } @else {
-                      <p class="nf-ayuda">Sin contacto de emergencia.</p>
+              <div class="nf-tabla-envoltorio">
+                <table class="nf-tabla">
+                  <caption class="solo-lectores">Alumnos asignados</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Alumno</th>
+                      <th scope="col">Última entrada</th>
+                      <th scope="col">Rutinas</th>
+                      <th scope="col"><span class="solo-lectores">Acciones</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (a of visibles(); track a.memberId) {
+                      <tr>
+                        <td>
+                          <span class="alumno-cabecera">
+                            <span class="nf-avatar" aria-hidden="true">{{ iniciales(a.name) }}</span>
+                            <span>
+                              <a [routerLink]="['/mis-alumnos', a.memberId]"><strong>{{ a.name }}</strong></a>
+                              <span class="nf-ayuda bloque">{{ a.age !== null ? a.age + ' años' : 'Edad no registrada' }}</span>
+                            </span>
+                          </span>
+                        </td>
+                        <td>{{ ultimaEntrada(a) }}</td>
+                        <td>
+                          <span class="nf-insignia" [class.ok]="a.activeRoutines > 0">
+                            {{ a.activeRoutines === 0 ? 'Sin rutina' : a.activeRoutines + (a.activeRoutines === 1 ? ' activa' : ' activas') }}
+                          </span>
+                        </td>
+                        <td class="nf-acciones">
+                          <a class="nf-boton-sec" [routerLink]="['/mis-alumnos', a.memberId]" [attr.aria-label]="'Ver ficha de ' + a.name">Ver ficha</a>
+                          @if (a.activeRoutines === 0) {
+                            <a class="nf-boton" [routerLink]="['/rutinas/nueva']" [queryParams]="{ alumno: a.memberId }" [attr.aria-label]="'Crear rutina para ' + a.name">Crear rutina</a>
+                          }
+                        </td>
+                      </tr>
                     }
-                  </li>
-                }
-              </ul>
+                  </tbody>
+                </table>
+              </div>
             }
           }
         </div>
@@ -261,6 +315,22 @@ export class MisAlumnosComponent implements OnInit {
     this.textoBusqueda.set(valor);
   }
 
+  protected readonly sesion = inject(SessionService);
+  protected readonly fechaHoy = fechaLarga(this.hoy);
+  protected readonly entraronHoy = computed(() => this.alumnos().filter((a) => this.diasDesdeEntrada(a) === 0).length);
+  protected readonly sinRutina = computed(() => this.alumnos().filter((a) => a.activeRoutines === 0).length);
+
+  private diasDesdeEntrada(a: Alumno): number | null {
+    return a.lastCheckIn === null ? null : Math.round((aMs(this.hoy) - aMs(a.lastCheckIn.slice(0, 10))) / DIA_MS);
+  }
+
+  protected ultimaEntrada(a: Alumno): string {
+    const d = this.diasDesdeEntrada(a);
+    if (d === null) return 'Sin entradas';
+    if (d <= 0) return 'Hoy';
+    return d === 1 ? 'Ayer' : `Hace ${d} días`;
+  }
+
   private esAusente(a: Alumno): boolean {
     return a.lastCheckIn === null || (aMs(this.hoy) - aMs(a.lastCheckIn.slice(0, 10))) / DIA_MS >= DIAS_AUSENTE;
   }
@@ -268,10 +338,12 @@ export class MisAlumnosComponent implements OnInit {
   protected readonly filtros = computed(() => {
     const lista = this.alumnos();
     return [
-      { valor: 'todos' as Filtro, etiqueta: 'Todos', cuenta: lista.length },
-      { valor: 'con-rutina' as Filtro, etiqueta: 'Con rutina activa', cuenta: lista.filter((a) => a.activeRoutines > 0).length },
-      { valor: 'sin-rutina' as Filtro, etiqueta: 'Sin rutina activa', cuenta: lista.filter((a) => a.activeRoutines === 0).length },
-      { valor: 'ausentes' as Filtro, etiqueta: `Sin entrar ${DIAS_AUSENTE}+ días`, cuenta: lista.filter((a) => this.esAusente(a)).length }
+      { valor: 'todos' as Filtro, etiqueta: 'Todos', lectura: 'Todos', cuenta: lista.length },
+      { valor: 'hoy' as Filtro, etiqueta: 'Entraron hoy', lectura: 'Entraron hoy', cuenta: this.entraronHoy() },
+      { valor: 'con-rutina' as Filtro, etiqueta: 'Con rutina activa', lectura: 'Con rutina activa', cuenta: lista.filter((a) => a.activeRoutines > 0).length },
+      { valor: 'sin-rutina' as Filtro, etiqueta: 'Sin rutina activa', lectura: 'Sin rutina activa', cuenta: this.sinRutina() },
+      // El API no entrega la fecha del último entrenamiento: «Sin entrenar hace +7 días» no se puede calcular.
+      { valor: 'ausentes' as Filtro, etiqueta: `Sin entrada hace +${DIAS_AUSENTE} días`, lectura: `Sin entrada hace más de ${DIAS_AUSENTE} días`, cuenta: lista.filter((a) => this.esAusente(a)).length }
     ];
   });
 
@@ -280,6 +352,8 @@ export class MisAlumnosComponent implements OnInit {
     return this.alumnos().filter((a) => {
       if (texto && !a.name.toLowerCase().includes(texto)) return false;
       switch (this.filtro()) {
+        case 'hoy':
+          return this.diasDesdeEntrada(a) === 0;
         case 'con-rutina':
           return a.activeRoutines > 0;
         case 'sin-rutina':

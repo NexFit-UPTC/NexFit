@@ -38,25 +38,27 @@ describe('MisAlumnosComponent', () => {
     fixture.detectChanges();
   }
 
-  const tarjetas = () => el().querySelectorAll('.alumnos > li');
+  const tarjetas = () => el().querySelectorAll('tbody tr');
   const filtro = (texto: string) =>
     Array.from(el().querySelectorAll<HTMLButtonElement>('.filtros button')).find((b) => b.textContent?.includes(texto))!;
 
-  it('muestra cada alumno con edad, rutinas, última asistencia y contacto de emergencia', async () => {
+  it('muestra cada alumno con edad, rutinas y última entrada (mockup 13)', async () => {
     const { alumnos, clases } = montar();
     alumnos.flush(ALUMNOS);
     clases.flush({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 });
     await estabilizar();
     expect(tarjetas()).toHaveLength(3);
     expect(tarjetas()[0].textContent).toContain('34 años');
-    expect(tarjetas()[0].textContent).toContain('2 rutinas activas');
-    expect(tarjetas()[0].textContent).toContain('01/11/2026');
-    expect(tarjetas()[0].textContent).toContain('Marta Gómez (Madre)');
-    expect(tarjetas()[0].querySelector('a[href^="tel:"]')?.getAttribute('href')).toBe('tel:3001112233');
-    expect(tarjetas()[0].querySelector('h2 a')?.getAttribute('href')).toBe('/mis-alumnos/20');
+    expect(tarjetas()[0].textContent).toContain('2 activas');
+    expect(tarjetas()[0].textContent).toMatch(/Hace [0-9]+ días/);
+    expect(tarjetas()[0].querySelector('a')?.getAttribute('href')).toBe('/mis-alumnos/20');
     expect(tarjetas()[1].textContent).toContain('Edad no registrada');
-    expect(tarjetas()[1].textContent).toContain('sin asistencias');
-    expect(tarjetas()[1].textContent).toContain('Sin contacto de emergencia');
+    expect(tarjetas()[1].textContent).toContain('Sin entradas');
+    expect(tarjetas()[1].textContent).toContain('Sin rutina');
+    expect(tarjetas()[2].textContent).toContain('Ayer');
+    // Solo quien no tiene rutina activa ofrece «Crear rutina», ya dirigida a ese alumno.
+    expect(tarjetas()[0].textContent).not.toContain('Crear rutina');
+    expect(tarjetas()[1].querySelector('a[aria-label="Crear rutina para Eva Soto"]')?.getAttribute('href')).toBe('/rutinas/nueva?alumno=21');
   });
 
   it('calcula los conteos y filtra en el front', async () => {
@@ -67,13 +69,28 @@ describe('MisAlumnosComponent', () => {
     expect(filtro('Todos').textContent).toContain('3');
     expect(filtro('Con rutina activa').textContent).toContain('2');
     expect(filtro('Sin rutina activa').textContent).toContain('1');
-    expect(filtro('Sin entrar').textContent).toContain('2'); // Luis (2026-11-01) y Eva (nunca)
+    expect(filtro('Sin entrada hace +7 días').textContent).toContain('2'); // Luis (2026-11-01) y Eva (nunca)
+    expect(filtro('Sin entrada hace +7 días').getAttribute('aria-label')).toBe('Sin entrada hace más de 7 días: 2');
+    expect(filtro('Entraron hoy').textContent).toContain('0');
 
     filtro('Sin rutina activa').click();
     await estabilizar();
     expect(tarjetas()).toHaveLength(1);
     expect(tarjetas()[0].textContent).toContain('Eva Soto');
     expect(filtro('Sin rutina activa').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('NEX-159: muestra los indicadores, la fecha y aclara que cada rutina es para un alumno', async () => {
+    const { alumnos, clases } = montar();
+    alumnos.flush(ALUMNOS);
+    clases.flush({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 });
+    await estabilizar();
+    const indicadores = Array.from(el().querySelectorAll('.nf-indicador')).map((i) =>
+      Array.from(i.querySelectorAll('span')).map((s) => s.textContent?.trim()).join(' ')
+    );
+    expect(indicadores[0]).toContain('3 Alumnos activos · asignados a ti');
+    expect(indicadores[2]).toContain('1 Sin rutina activa');
+    expect(el().querySelector('.crear')?.textContent).toContain('Cada rutina es para un alumno');
   });
 
   it('busca por nombre y avisa cuando nada coincide', async () => {

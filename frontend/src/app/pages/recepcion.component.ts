@@ -217,7 +217,11 @@ function aMs(fecha: string): number {
               @if (buscando()) {
                 <p class="nf-ayuda" role="status">Buscando…</p>
               } @else if (busqueda().trim() && resultados().length === 0 && !errorBusqueda()) {
-                <p class="nf-vacio">No hay clientes activos con ese documento o nombre. Si es nuevo, afíliale desde Clientes.</p>
+                @if (motivoVacio() === 'inactivo') {
+                  <p class="nf-vacio">Existe un cliente con ese dato, pero su afiliación a este gimnasio está inactiva. Reactívala desde Clientes para registrar su entrada.</p>
+                } @else {
+                  <p class="nf-vacio">No existe un cliente con ese documento o nombre en este gimnasio. Si es nuevo, afíliale desde Clientes.</p>
+                }
               } @else if (resultados().length > 0) {
                 <ul class="resultados" aria-label="Resultados de la búsqueda">
                   @for (c of resultados(); track c.memberId) {
@@ -410,6 +414,8 @@ export class RecepcionComponent implements OnInit, OnDestroy {
   protected readonly resultados = signal<ResumenCliente[]>([]);
   protected readonly buscando = signal(false);
   protected readonly errorBusqueda = signal<string | null>(null);
+  /** Sin resultados activos: «inactivo» si el dato existe con la afiliación inactiva en este gimnasio. */
+  protected readonly motivoVacio = signal<'inexistente' | 'inactivo'>('inexistente');
 
   protected readonly seleccionado = signal<ResumenCliente | null>(null);
   protected readonly membresia = signal<Membresia | null>(null);
@@ -488,7 +494,23 @@ export class RecepcionComponent implements OnInit, OnDestroy {
         next: (p) => {
           if (this.busqueda() !== texto) return;
           this.resultados.set(p.content);
-          this.buscando.set(false);
+          if (p.content.length > 0) {
+            this.buscando.set(false);
+            return;
+          }
+          // Nada activo: se consulta sin el filtro para saber si existe con la afiliación inactiva.
+          // El API solo ve este gimnasio (RN-20): «existe en otro gimnasio» no se puede saber ni se afirma.
+          this.clientesApi.listar({ q: texto, size: 1 }).subscribe({
+            next: (todos) => {
+              if (this.busqueda() !== texto) return;
+              this.motivoVacio.set(todos.content.length > 0 ? 'inactivo' : 'inexistente');
+              this.buscando.set(false);
+            },
+            error: () => {
+              this.motivoVacio.set('inexistente');
+              this.buscando.set(false);
+            }
+          });
         },
         error: (e: HttpErrorResponse) => {
           this.errorBusqueda.set(errorDeApi(e).mensaje);

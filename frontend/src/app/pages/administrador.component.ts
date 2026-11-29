@@ -23,7 +23,7 @@ function vacio(): DatosAdministrador {
         <h1>Administrador</h1>
       </div>
     <label class="nf-campo">
-      Establecimiento
+      Gimnasio
       <select class="nf-entrada" name="org" [ngModel]="orgId()" (ngModelChange)="elegir($event)">
         <option [ngValue]="null">Selecciona…</option>
         @for (e of establecimientos(); track e.id) {
@@ -36,7 +36,7 @@ function vacio(): DatosAdministrador {
       <section class="nf-tarjeta">
         <h2>Administrador vigente</h2>
         <p class="nf-ayuda">
-          Revoca al Administrador actual sin reemplazarlo: el establecimiento queda sin Administrador
+          Revoca al Administrador actual sin reemplazarlo: el gimnasio queda sin Administrador
           (como uno recién creado) hasta que asignes a otra persona. Su sesión se cierra de inmediato.
         </p>
         @if (confirmandoRevocar()) {
@@ -162,7 +162,7 @@ export class AdministradorComponent implements OnInit {
         const pedido = Number(this.ruta.snapshot.queryParamMap.get('org'));
         if (Number.isInteger(pedido) && lista.some((e) => e.id === pedido)) this.elegir(pedido);
       },
-      error: () => this.errorGeneral.set('No se pudo cargar el listado de establecimientos.')
+      error: () => this.errorGeneral.set('No se pudo cargar el listado de gimnasios.')
     });
   }
 
@@ -241,7 +241,7 @@ export class AdministradorComponent implements OnInit {
       next: () => {
         this.revocando.set(false);
         this.confirmandoRevocar.set(false);
-        this.mensajeRevocar.set({ ok: true, texto: 'Administrador revocado. El establecimiento quedó sin Administrador.' });
+        this.mensajeRevocar.set({ ok: true, texto: 'Administrador revocado. El gimnasio quedó sin Administrador.' });
       },
       error: (e: HttpErrorResponse) => {
         this.revocando.set(false);
