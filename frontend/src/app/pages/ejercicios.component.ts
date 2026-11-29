@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Ejercicio, EjerciciosService } from '../core/ejercicios.service';
 import { errorDeApi } from '../core/establecimientos.service';
 import { ilustracionEjercicio, imagenEjercicio } from '../core/imagenes';
+import { RevelarDirective } from '../core/revelar.directive';
 import { SessionService } from '../core/session.service';
 
 interface FormularioEjercicio {
@@ -21,7 +23,7 @@ const GRUPOS = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Piernas', 'Core', 'Car
  */
 @Component({
   selector: 'app-ejercicios',
-  imports: [FormsModule],
+  imports: [FormsModule, RevelarDirective],
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
@@ -114,13 +116,26 @@ const GRUPOS = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Piernas', 'Core', 'Car
         <p class="nf-alerta" role="alert">{{ error() }}</p>
       }
       @if (cargando()) {
-        <p class="nf-ayuda">Cargando…</p>
+        <ul class="nf-galeria" aria-hidden="true">
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+            <li class="nf-media">
+              <div class="nf-esqueleto-bloque nf-esqueleto-imagen"></div>
+              <div class="nf-media-cuerpo">
+                <div class="nf-esqueleto">
+                  <div class="nf-esqueleto-bloque nf-esqueleto-linea media"></div>
+                  <div class="nf-esqueleto-bloque nf-esqueleto-linea corta"></div>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+        <p class="solo-lectores" role="status">Cargando…</p>
       } @else if (ejercicios().length === 0) {
         <p class="nf-vacio">No hay ejercicios con esos filtros.</p>
       } @else {
         <ul class="nf-galeria">
           @for (e of ejercicios(); track e.id) {
-            <li class="nf-media">
+            <li class="nf-media" appRevelar [style.view-transition-name]="'ejercicio-' + e.id">
               <img [src]="imagen(e)" [alt]="e.name" loading="lazy" (error)="respaldoImagen($event, e)" />
               <div class="nf-media-cuerpo">
                 <h2>{{ e.name }}</h2>
@@ -161,6 +176,7 @@ const GRUPOS = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Piernas', 'Core', 'Car
 export class EjerciciosComponent implements OnInit {
   private readonly api = inject(EjerciciosService);
   private readonly sesion = inject(SessionService);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly grupos = GRUPOS;
   protected readonly esMaster = computed(() => this.sesion.esMaster());
@@ -195,6 +211,9 @@ export class EjerciciosComponent implements OnInit {
   }
 
   ngOnInit() {
+    // La paleta de comandos (N3) llega con ?q=: el catálogo arranca con ese texto.
+    const q = this.ruta.snapshot.queryParamMap.get('q');
+    if (q) this.q.set(q);
     this.recargar();
   }
 

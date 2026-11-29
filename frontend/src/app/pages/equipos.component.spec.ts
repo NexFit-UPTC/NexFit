@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SessionService } from '../core/session.service';
 import { EquiposComponent } from './equipos.component';
 
@@ -21,7 +22,7 @@ describe('EquiposComponent', () => {
 
   async function montar(roles: string[], datos: object[] = [cinta, prensa]) {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     const sesion = TestBed.inject(SessionService);
     sesion.roles.set(roles);
     sesion.establecimiento.set({ organizationId: 1, name: 'Iron Valle' });

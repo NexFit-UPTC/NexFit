@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SessionService } from '../core/session.service';
 import { EjerciciosComponent } from './ejercicios.component';
 
@@ -13,7 +14,7 @@ describe('EjerciciosComponent', () => {
 
   async function montar(roles: string[], datos: object[] = [global, propio]) {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     TestBed.inject(SessionService).roles.set(roles);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(EjerciciosComponent);

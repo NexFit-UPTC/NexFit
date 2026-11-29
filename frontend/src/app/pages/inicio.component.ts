@@ -3,10 +3,12 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AsistenciaService, Ingreso } from '../core/asistencia.service';
+import { ContarDirective } from '../core/contar.directive';
 import { EntrenamientosService, Progreso, RegistroPeso, ResumenEntrenamiento } from '../core/entrenamientos.service';
 import { FOTO_INICIO } from '../core/imagenes';
 import { ETIQUETA_ESTADO, Membresia, MembresiasService } from '../core/membresias.service';
 import { Reserva, ReservasService } from '../core/reservas.service';
+import { RevelarDirective } from '../core/revelar.directive';
 import { ETIQUETA_CATEGORIA, ETIQUETA_NIVEL, ResumenRutina, RutinasService } from '../core/rutinas.service';
 import { Sede, SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
@@ -50,7 +52,7 @@ function diaDe(iso: string): string {
  */
 @Component({
   selector: 'app-inicio',
-  imports: [DecimalPipe, FormsModule, RouterLink],
+  imports: [DecimalPipe, FormsModule, RouterLink, ContarDirective, RevelarDirective],
   styles: `
     .inicio-rejilla {
       display: grid;
@@ -173,7 +175,12 @@ function diaDe(iso: string): string {
           <button type="button" class="nf-boton-texto" (click)="cargar()">Reintentar</button>
         </p>
       } @else if (cargando()) {
-        <p class="nf-ayuda" role="status">Cargando tu información…</p>
+        <div class="nf-esqueleto" aria-hidden="true">
+          <div class="nf-esqueleto-bloque nf-esqueleto-imagen"></div>
+          <div class="nf-esqueleto-bloque nf-esqueleto-linea media"></div>
+          <div class="nf-esqueleto-bloque nf-esqueleto-linea corta"></div>
+        </div>
+        <p class="solo-lectores" role="status">Cargando tu información…</p>
       }
 
       @if (fotoInicioVisible()) {
@@ -182,7 +189,7 @@ function diaDe(iso: string): string {
         </figure>
       }
 
-      <section class="nf-tarjeta hoy" aria-labelledby="t-hoy" data-testid="hoy">
+      <section class="nf-tarjeta hoy" aria-labelledby="t-hoy" data-testid="hoy" appRevelar>
         <p class="nf-eyebrow">Hoy</p>
         @switch (estadoHoy()) {
           @case ('cargando') {
@@ -278,7 +285,7 @@ function diaDe(iso: string): string {
 
       <div class="inicio-rejilla">
         <div class="inicio-columna">
-          <section class="nf-tarjeta" aria-labelledby="t-rutinas">
+          <section class="nf-tarjeta" aria-labelledby="t-rutinas" appRevelar>
             <div class="nf-cabecera">
               <h2 id="t-rutinas">{{ rutinas().length === 1 ? 'Tu rutina activa' : 'Tus rutinas activas' }}</h2>
               <a routerLink="/rutinas">Ver rutinas</a>
@@ -309,7 +316,7 @@ function diaDe(iso: string): string {
             }
           </section>
 
-          <section class="nf-tarjeta" aria-labelledby="t-clases">
+          <section class="nf-tarjeta" aria-labelledby="t-clases" appRevelar>
             <div class="nf-cabecera">
               <h2 id="t-clases">Mis próximas clases</h2>
               <a routerLink="/clases-reservas">Reservar una clase</a>
@@ -336,7 +343,7 @@ function diaDe(iso: string): string {
           </section>
 
           @if (calendario().length > 0) {
-            <section class="nf-tarjeta" aria-labelledby="t-mes">
+            <section class="nf-tarjeta" aria-labelledby="t-mes" appRevelar>
               <div class="nf-cabecera">
                 <h2 id="t-mes">Asistencia de {{ mes() }}</h2>
                 <span class="nf-ayuda">
@@ -358,18 +365,18 @@ function diaDe(iso: string): string {
 
         <div class="inicio-columna">
           @if (progreso(); as p) {
-            <section class="nf-tarjeta" aria-labelledby="t-racha">
+            <section class="nf-tarjeta" aria-labelledby="t-racha" appRevelar>
               <h2 id="t-racha">Racha</h2>
-              <p class="nf-indicador-valor">{{ p.streak | number }} {{ p.streak === 1 ? 'día' : 'días' }}</p>
+              <p class="nf-indicador-valor"><span [appContar]="p.streak"></span> {{ p.streak === 1 ? 'día' : 'días' }}</p>
               <p class="nf-ayuda">Días seguidos en los que guardaste un entrenamiento. Ir al gimnasio sin entrenar en la app no la suma.</p>
             </section>
 
-            <section class="nf-tarjeta" aria-labelledby="t-meta">
+            <section class="nf-tarjeta" aria-labelledby="t-meta" appRevelar>
               <h2 id="t-meta">Meta semanal</h2>
               @if (p.weeklyGoal; as meta) {
-                <p class="nf-indicador-valor">{{ p.weekCount }} <small>/ {{ meta }} entrenamientos</small></p>
+                <p class="nf-indicador-valor"><span [appContar]="p.weekCount"></span><small> / {{ meta }} entrenamientos</small></p>
               } @else {
-                <p class="nf-indicador-valor">{{ p.weekCount }} <small>esta semana</small></p>
+                <p class="nf-indicador-valor"><span [appContar]="p.weekCount"></span><small> esta semana</small></p>
               }
               <ol class="semana" aria-label="Días de esta semana">
                 @for (d of semana(); track $index) {
@@ -389,10 +396,10 @@ function diaDe(iso: string): string {
             </section>
           }
 
-          <section class="nf-tarjeta" aria-labelledby="t-peso">
+          <section class="nf-tarjeta" aria-labelledby="t-peso" appRevelar>
             <h2 id="t-peso">Peso</h2>
             @if (pesoActual(); as kg) {
-              <p class="nf-indicador-valor">{{ kg | number: '1.1-1' }} <small>kg</small></p>
+              <p class="nf-indicador-valor"><span [appContar]="kg" [appContarDecimales]="1"></span><small> kg</small></p>
               @if (cambioPeso(); as c) {
                 <p class="nf-ayuda">{{ c > 0 ? '+' : '' }}{{ c | number: '1.1-1' }} kg desde el primer registro</p>
               }
@@ -402,7 +409,7 @@ function diaDe(iso: string): string {
             }
           </section>
 
-          <section class="nf-tarjeta" aria-labelledby="t-plan">
+          <section class="nf-tarjeta" aria-labelledby="t-plan" appRevelar>
             <h2 id="t-plan">Mi membresía</h2>
             @if (membresiaMostrada(); as m) {
               <p>
@@ -410,7 +417,7 @@ function diaDe(iso: string): string {
                 <span [class]="'nf-insignia ' + claseInsignia()" data-testid="insignia-membresia">{{ etiquetaMembresia() }}</span>
               </p>
               @if (m.effectiveStatus === 'current') {
-                <p class="dias-restantes">{{ diasRestantes() }} <small>{{ diasRestantes() === 1 ? 'día' : 'días' }}</small></p>
+                <p class="dias-restantes"><span [appContar]="diasRestantes()"></span><small> {{ diasRestantes() === 1 ? 'día' : 'días' }}</small></p>
                 <p class="nf-ayuda">
                   @if (porVencer()) {
                     Está por vencer: vence el {{ fechaLargaCorta(m.endDate) }}. Renueva en recepción.

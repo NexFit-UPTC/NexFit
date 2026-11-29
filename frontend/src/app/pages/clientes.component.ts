@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -893,6 +894,7 @@ export class ClientesComponent implements OnInit {
   private readonly epsApi = inject(EpsService);
   private readonly planesApi = inject(PlanesService);
   private readonly membresiasApi = inject(MembresiasService);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly pasos = [
     { n: 1 as Paso, titulo: 'Buscar' },
@@ -952,7 +954,10 @@ export class ClientesComponent implements OnInit {
   private filtro: { q: string; active?: boolean } = { q: '' };
 
   ngOnInit() {
-    this.cargar();
+    // La paleta de comandos (N3) llega con ?q=: la búsqueda arranca con ese texto.
+    const q = this.ruta.snapshot.queryParamMap.get('q');
+    if (q) this.q = q;
+    this.buscar();
   }
 
   protected etiquetaMembresia(estado: EstadoMembresia): string {

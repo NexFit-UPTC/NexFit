@@ -10,9 +10,9 @@ const titulos = (roles: string[]) => menuParaRoles(roles).flatMap((g) => g.opcio
 const rutas = (roles: string[]) => menuParaRoles(roles).flatMap((g) => g.opciones.map((o) => o.ruta));
 
 describe('menuParaRoles (menú lateral por rol)', () => {
-  it('el Cliente ve Inicio, Rutinas, Clases y reservas, Mi progreso y Mi perfil, sin código de ingreso', () => {
-    expect(titulos(['client'])).toEqual(['Inicio', 'Rutinas', 'Clases y reservas', 'Mi progreso', 'Mi perfil']);
-    expect(rutas(['client'])).toEqual(['/inicio', '/rutinas', '/clases-reservas', '/progreso', '/mi-perfil']);
+  it('el Cliente ve Inicio, Rutinas, Clases y reservas, Mi progreso, Explorar y Mi perfil, sin código de ingreso', () => {
+    expect(titulos(['client'])).toEqual(['Inicio', 'Rutinas', 'Clases y reservas', 'Mi progreso', 'Explorar', 'Mi perfil']);
+    expect(rutas(['client'])).toEqual(['/inicio', '/rutinas', '/clases-reservas', '/progreso', '/ejercicios', '/mi-perfil']);
   });
 
   it('el Entrenador ve Mis alumnos, Rutinas, Mis clases, Ejercicios y Mi perfil', () => {
@@ -135,6 +135,11 @@ describe('LayoutComponent', () => {
     fixture.detectChanges();
     http.expectOne('/api/auth/establishments').flush([]);
     http.expectOne('/api/branches').flush(sedes);
+    // Contadores vivos (N4): solo para Administrador y Recepción, con sesión activa.
+    if (roles.includes('admin') || roles.includes('staff')) {
+      http.expectOne('/api/equipment').flush([]);
+      http.expectOne((req) => req.url === '/api/memberships' && req.params.get('expiringInDays') === '7').flush([]);
+    }
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -144,8 +149,8 @@ describe('LayoutComponent', () => {
   it('muestra el menú del Cliente, el rol, el gimnasio y el pie con avatar, nombre y rol', async () => {
     await montar(['client']);
 
-    const enlaces = Array.from(el().querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(enlaces).toEqual(['Inicio', 'Rutinas', 'Clases y reservas', 'Mi progreso', 'Mi perfil']);
+    const enlaces = Array.from(el().querySelectorAll('nav[aria-label="Secciones"] a')).map((a) => a.textContent?.trim());
+    expect(enlaces).toEqual(['Inicio', 'Rutinas', 'Clases y reservas', 'Mi progreso', 'Explorar', 'Mi perfil']);
     expect(el().querySelector('.rol')?.textContent).toContain('Cliente');
     expect(el().querySelector('.gimnasio')?.textContent).toContain('Iron Valle');
     const perfil = el().querySelector<HTMLAnchorElement>('a.perfil-enlace');
@@ -195,7 +200,7 @@ describe('LayoutComponent', () => {
     expect(el().classList.contains('contraido')).toBe(true);
     expect(localStorage.getItem('nexfit.menu-contraido')).toBe('1');
     // Cada enlace conserva su nombre accesible y su ícono.
-    expect(el().querySelectorAll('nav a svg.icono')).toHaveLength(5);
+    expect(el().querySelectorAll('nav[aria-label="Secciones"] a svg.icono')).toHaveLength(6);
     expect(el().querySelector('nav a')?.getAttribute('title')).toBe('Inicio');
 
     boton.click();
@@ -233,7 +238,96 @@ describe('LayoutComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/rutinas');
     fixture.detectChanges();
 
-    const actuales = Array.from(el().querySelectorAll('nav a[aria-current="page"]')).map((a) => a.textContent?.trim());
+    const actuales = Array.from(el().querySelectorAll('nav[aria-label="Secciones"] a[aria-current="page"]')).map((a) => a.textContent?.trim());
     expect(actuales).toEqual(['Rutinas']);
+  });
+
+  it('muestra los contadores vivos en Equipos y Membresías (N4)', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'inicio', component: VacioComponent }, { path: 'rutinas', component: VacioComponent }])
+      ]
+    });
+    const sesion = TestBed.inject(SessionService);
+    sesion.usuario.set({ firstName: 'Laura', lastName: 'Gómez', email: 'l@x.co' });
+    sesion.establecimiento.set({ organizationId: 1, name: 'Iron Valle' });
+    sesion.roles.set(['staff']);
+    sesion.estado.set('activa');
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(LayoutComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/auth/establishments').flush([]);
+    http.expectOne('/api/branches').flush([]);
+    http.expectOne('/api/equipment').flush([
+      { id: 1, branchId: 1, branchName: 'Centro', name: 'Prensa', category: 'Fuerza', status: 'out_of_service', acquisitionDate: null, imageUrl: null },
+      { id: 2, branchId: 1, branchName: 'Centro', name: 'Banca', category: 'Fuerza', status: 'available', acquisitionDate: null, imageUrl: null }
+    ]);
+    http.expectOne((req) => req.url === '/api/memberships').flush([{}, {}]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const enlaces = Array.from(el().querySelectorAll('nav[aria-label="Secciones"] a'));
+    const equipos = enlaces.find((a) => a.textContent?.includes('Equipos'));
+    const membresias = enlaces.find((a) => a.textContent?.includes('Membresías'));
+    expect(equipos?.querySelector('.contador')?.textContent).toBe('1');
+    expect(membresias?.querySelector('.contador')?.textContent).toBe('2');
+  });
+
+  it('el selector de establecimiento es un botón con menú (N2) y marca el activo', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'inicio', component: VacioComponent }, { path: 'rutinas', component: VacioComponent }])
+      ]
+    });
+    const sesion = TestBed.inject(SessionService);
+    sesion.usuario.set({ firstName: 'Laura', lastName: 'Gómez', email: 'l@x.co' });
+    sesion.establecimiento.set({ organizationId: 1, name: 'Iron Valle' });
+    sesion.roles.set(['client']);
+    sesion.estado.set('activa');
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(LayoutComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/auth/establishments').flush([
+      { organizationId: 1, name: 'Iron Valle' },
+      { organizationId: 2, name: 'Vital Studio' }
+    ]);
+    http.expectOne('/api/branches').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el().querySelector('select')).toBeNull();
+    const boton = el().querySelector<HTMLButtonElement>('.gimnasio-boton')!;
+    expect(boton.textContent).toContain('Iron Valle');
+    expect(boton.getAttribute('aria-haspopup')).toBe('menu');
+    boton.click();
+    fixture.detectChanges();
+    const opciones = Array.from(el().querySelectorAll('.gimnasio-opciones [role="menuitemradio"]'));
+    expect(opciones.map((o) => o.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Iron Valle✓', 'Vital Studio']);
+    expect(opciones[0].getAttribute('aria-checked')).toBe('true');
+    expect(opciones[1].getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('la barra inferior de 5 destinos solo aparece para el Cliente con gimnasio (N7)', async () => {
+    await montar(['client']);
+    const destinos = Array.from(el().querySelectorAll('nav[aria-label="Destinos principales"] a')).map((a) =>
+      a.textContent?.trim()
+    );
+    expect(destinos).toEqual(['Inicio', 'Rutinas', 'Entrenar', 'Clases', 'Progreso']);
+    expect(el().querySelector('.barra-inferior a.central')?.getAttribute('aria-label')).toBe('Entrenar: abrir mis rutinas');
+
+    TestBed.resetTestingModule();
+    await montar(['staff', 'trainer']);
+    expect(el().querySelector('nav[aria-label="Destinos principales"]')).toBeNull();
+  });
+
+  it('muestra las migas de pan en la cabecera de contenido (N6)', async () => {
+    await montar(['client']);
+    const migas = el().querySelector('app-migajas nav');
+    expect(migas?.getAttribute('aria-label')).toBe('Migas de pan');
+    expect(migas?.textContent).toContain('Inicio');
   });
 });

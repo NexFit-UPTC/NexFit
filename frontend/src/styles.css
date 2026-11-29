@@ -69,6 +69,14 @@
   --espacio-7: 64px;
   --radio: 12px;
 
+  /* Movimiento (propuesta de rediseño): una sola curva de salida y duraciones fijas. */
+  --curva-salida: cubic-bezier(0.16, 1, 0.3, 1);
+  --duracion-desvanecido: 0.2s;
+  --duracion-corta: 0.35s;
+  --duracion-media: 0.45s;
+  --duracion-larga: 0.55s;
+  --duracion-shimmer: 1.2s;
+
   /* Alias de compatibilidad: otras ramas aún usan --color-*. No eliminar. */
   --color-fondo: var(--fondo);
   --color-superficie: var(--superficie);
@@ -190,15 +198,17 @@ a {
   cursor: pointer;
   transition:
     filter 0.15s ease,
-    transform 0.1s ease;
+    transform 120ms var(--curva-salida);
 }
 
-.nf-boton:hover:not(:disabled) {
-  filter: brightness(0.92);
+@media (hover: hover) {
+  .nf-boton:hover:not(:disabled) {
+    filter: brightness(0.92);
+  }
 }
 
 .nf-boton:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.95);
 }
 
 .nf-boton:disabled {
@@ -251,7 +261,12 @@ a {
 
 @media (prefers-reduced-motion: reduce) {
   * {
+    animation: none !important;
     transition: none !important;
+  }
+
+  html {
+    scroll-behavior: auto;
   }
 }
 
@@ -364,10 +379,19 @@ a {
   border: 1px solid var(--borde);
   border-radius: var(--radio);
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    transform 120ms var(--curva-salida);
 }
 
-.nf-boton-sec:hover:not(:disabled) {
-  border-color: var(--texto);
+@media (hover: hover) {
+  .nf-boton-sec:hover:not(:disabled) {
+    border-color: var(--texto);
+  }
+}
+
+.nf-boton-sec:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .nf-boton-sec:disabled {
@@ -706,6 +730,84 @@ h1 {
   min-width: 0;
 }
 
+/* ---- Movimiento de la propuesta: esqueletos, transiciones de vista y revelado ---- */
+
+@keyframes nf-shimmer {
+  from {
+    background-position: -600px 0;
+  }
+  to {
+    background-position: 600px 0;
+  }
+}
+
+/* Esqueleto de carga con la forma exacta del contenido (M2): la API dormida no se ve como pantalla rota. */
+.nf-esqueleto {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.nf-esqueleto-bloque {
+  border-radius: var(--radio);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--texto) 8%, var(--superficie)) 0,
+    color-mix(in srgb, var(--texto) 16%, var(--superficie)) 50%,
+    color-mix(in srgb, var(--texto) 8%, var(--superficie)) 100%
+  );
+  background-size: 600px 100%;
+  animation: nf-shimmer var(--duracion-shimmer) linear infinite;
+}
+
+.nf-esqueleto-imagen {
+  aspect-ratio: 4 / 3;
+}
+
+.nf-esqueleto-linea {
+  height: 14px;
+}
+
+.nf-esqueleto-linea.corta {
+  width: 45%;
+}
+
+.nf-esqueleto-linea.media {
+  width: 70%;
+}
+
+/* Transición entre secciones del menú: solo un desvanecido de 200 ms (M3). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duracion-desvanecido);
+  animation-timing-function: var(--curva-salida);
+}
+
+/* Revelado al hacer scroll: cada fila una sola vez, vía la directiva appRevelar (M4). */
+.nf-revelar {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity var(--duracion-media) var(--curva-salida),
+    transform var(--duracion-media) var(--curva-salida);
+}
+
+.nf-revelar.nf-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-revelar {
+    opacity: 1;
+    transform: none;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
 /* Tarjetas y botones */
 .nf-tarjeta {
   border-radius: var(--radio-grande);
@@ -797,9 +899,34 @@ textarea.nf-entrada {
 }
 
 .nf-casilla input[type='checkbox'] {
+  appearance: none;
+  flex: none;
   width: 18px;
   height: 18px;
-  accent-color: var(--acento);
+  margin: 0;
+  border: 2px solid var(--borde);
+  border-radius: 6px;
+  background-color: var(--superficie);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312151a' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 0;
+  cursor: pointer;
+  transition:
+    background-color var(--duracion-corta) var(--curva-salida),
+    border-color var(--duracion-corta) var(--curva-salida),
+    background-size var(--duracion-corta) var(--curva-salida);
+}
+
+.nf-casilla input[type='checkbox']:checked {
+  border-color: var(--acento);
+  background-color: var(--acento);
+  background-size: 12px 12px;
+}
+
+.nf-casilla input[type='checkbox']:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--acento) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .nf-aviso {
@@ -958,9 +1085,19 @@ a.nf-indicador:focus-visible {
     box-shadow 0.15s ease;
 }
 
-.nf-media:hover {
+@media (hover: hover) {
+  .nf-media:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sombra);
+  }
+
+  .nf-media:hover img {
+    transform: scale(1.03);
+  }
+}
+
+.nf-media:active {
   transform: translateY(-2px);
-  box-shadow: var(--sombra);
 }
 
 .nf-media img {

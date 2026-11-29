@@ -13,9 +13,11 @@ import {
   viewChild
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Equipo, EquiposService, EstadoEquipo, ETIQUETA_ESTADO_EQUIPO } from '../core/equipos.service';
 import { errorDeApi } from '../core/establecimientos.service';
 import { ilustracionEquipo, imagenEquipo } from '../core/imagenes';
+import { RevelarDirective } from '../core/revelar.directive';
 import { Sede, SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
 
@@ -45,7 +47,7 @@ const TONO_ESTADO: Record<EstadoEquipo, string> = {
  */
 @Component({
   selector: 'app-equipos',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RevelarDirective],
   styles: `
     .fecha {
       margin: 0;
@@ -247,10 +249,25 @@ const TONO_ESTADO: Record<EstadoEquipo, string> = {
                   <option [ngValue]="s.id">{{ s.name }}</option>
                 }
               </select>
+              <input type="search" name="filtroNombre" aria-label="Buscar equipo por nombre" placeholder="Buscar por nombre…"
+                     [ngModel]="filtroNombre()" (ngModelChange)="filtrar('nombre', $event)" />
             </div>
 
             @if (cargando()) {
-              <p class="nf-ayuda" role="status">Cargando los equipos…</p>
+              <ul class="tarjetas" aria-hidden="true">
+                @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+                  <li class="equipo">
+                    <div class="nf-esqueleto-bloque nf-esqueleto-imagen"></div>
+                    <div class="equipo-cuerpo">
+                      <div class="nf-esqueleto">
+                        <div class="nf-esqueleto-bloque nf-esqueleto-linea media"></div>
+                        <div class="nf-esqueleto-bloque nf-esqueleto-linea corta"></div>
+                      </div>
+                    </div>
+                  </li>
+                }
+              </ul>
+              <p class="solo-lectores" role="status">Cargando los equipos…</p>
             } @else if (visibles().length === 0) {
               <p class="nf-vacio">
                 {{ equipos().length === 0 ? 'Aún no hay equipos en esta sede. Registra el primero con «Registrar equipo».' : 'Ningún equipo tiene ese estado.' }}
@@ -258,7 +275,7 @@ const TONO_ESTADO: Record<EstadoEquipo, string> = {
             } @else {
               <ul class="tarjetas">
                 @for (e of visibles(); track e.id) {
-                  <li class="equipo">
+                  <li class="equipo" appRevelar [style.view-transition-name]="'equipo-' + e.id">
                     <img [src]="imagen(e)" [alt]="e.name" loading="lazy" (error)="respaldoImagen($event, e)" />
                     <div class="equipo-cuerpo">
                       <p>
@@ -410,16 +427,34 @@ const TONO_ESTADO: Record<EstadoEquipo, string> = {
             Categoría
             <input name="filtroCategoria" [ngModel]="filtroCategoria()" (ngModelChange)="filtrar('categoria', $event)" />
           </label>
+          <label>
+            Nombre
+            <input type="search" name="filtroNombre" aria-label="Buscar equipo por nombre" placeholder="Buscar por nombre…"
+                   [ngModel]="filtroNombre()" (ngModelChange)="filtrar('nombre', $event)" />
+          </label>
         </div>
 
         @if (cargando()) {
-          <p class="nf-ayuda">Cargando…</p>
-        } @else if (equipos().length === 0) {
+          <ul class="nf-galeria" aria-hidden="true">
+            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+              <li class="nf-media">
+                <div class="nf-esqueleto-bloque nf-esqueleto-imagen"></div>
+                <div class="nf-media-cuerpo">
+                  <div class="nf-esqueleto">
+                    <div class="nf-esqueleto-bloque nf-esqueleto-linea media"></div>
+                    <div class="nf-esqueleto-bloque nf-esqueleto-linea corta"></div>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+          <p class="solo-lectores" role="status">Cargando…</p>
+        } @else if (porNombre().length === 0) {
           <p class="nf-vacio">No hay equipo registrado con esos filtros.</p>
         } @else {
           <ul class="nf-galeria">
-            @for (e of equipos(); track e.id) {
-              <li class="nf-media">
+            @for (e of porNombre(); track e.id) {
+              <li class="nf-media" appRevelar [style.view-transition-name]="'equipo-' + e.id">
                 <img [src]="imagen(e)" [alt]="e.name" loading="lazy" (error)="respaldoImagen($event, e)" />
                 <div class="nf-media-cuerpo">
                   <h2>{{ e.name }}</h2>
@@ -445,6 +480,7 @@ export class EquiposComponent implements OnInit {
   private readonly api = inject(EquiposService);
   private readonly sedesApi = inject(SedesService);
   private readonly sesion = inject(SessionService);
+  private readonly ruta = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly panelRef = viewChild<ElementRef<HTMLElement>>('panel');
 
@@ -461,6 +497,14 @@ export class EquiposComponent implements OnInit {
   protected readonly filtroSede = signal<number | null>(null);
   protected readonly filtroEstado = signal<'' | EstadoEquipo>('');
   protected readonly filtroCategoria = signal('');
+  /** Nombre desde la paleta de comandos (?q=): se filtra en el cliente, la lista no se pagina. */
+  protected readonly filtroNombre = signal('');
+  protected readonly porNombre = computed(() => {
+    const q = this.filtroNombre().trim().toLowerCase();
+    if (!q) return this.equipos();
+    const sinAcentos = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return this.equipos().filter((e) => sinAcentos(e.name).includes(sinAcentos(q)));
+  });
   /** Filtro por estado del Administrador: se calcula en el front con la lista de la sede (el inventario no se pagina). */
   protected readonly chipEstado = signal<'' | EstadoEquipo>('');
   protected readonly cambiandoId = signal<number | null>(null);
@@ -486,7 +530,8 @@ export class EquiposComponent implements OnInit {
   });
   protected readonly visibles = computed(() => {
     const estado = this.chipEstado();
-    return estado ? this.equipos().filter((e) => e.status === estado) : this.equipos();
+    const lista = this.porNombre();
+    return estado ? lista.filter((e) => e.status === estado) : lista;
   });
 
   protected imagen = imagenEquipo;
@@ -509,6 +554,8 @@ export class EquiposComponent implements OnInit {
   }
 
   ngOnInit() {
+    const q = this.ruta.snapshot.queryParamMap.get('q');
+    if (q) this.filtroNombre.set(q);
     this.sedesApi.listar().subscribe((s) => this.sedes.set(s));
     this.recargar();
   }
@@ -518,9 +565,10 @@ export class EquiposComponent implements OnInit {
     if (this.formulario() !== null) this.cancelar();
   }
 
-  protected filtrar(cual: 'sede' | 'estado' | 'categoria', valor: unknown) {
+  protected filtrar(cual: 'sede' | 'estado' | 'categoria' | 'nombre', valor: unknown) {
     if (cual === 'sede') this.filtroSede.set(valor as number | null);
     else if (cual === 'estado') this.filtroEstado.set(valor as '' | EstadoEquipo);
+    else if (cual === 'nombre') this.filtroNombre.set(valor as string);
     else this.filtroCategoria.set(valor as string);
     this.recargar();
   }

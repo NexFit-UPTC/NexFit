@@ -1,10 +1,15 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, Establecimiento } from '../core/auth.service';
+import { EquiposService } from '../core/equipos.service';
+import { MembresiasService } from '../core/membresias.service';
 import { SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
+import { contarFueraDeServicio, DIAS_POR_VENCER } from './contadores';
 import { MarcaComponent } from './marca.component';
+import { MigajasComponent } from './migajas.component';
+import { PaletaComandosComponent } from './paleta-comandos.component';
 
 interface Opcion {
   ruta: string;
@@ -79,7 +84,9 @@ export const GRUPOS: Grupo[] = [
       { ruta: '/inicio', titulo: 'Inicio' },
       { ruta: '/rutinas', titulo: 'Rutinas' },
       { ruta: '/clases-reservas', titulo: 'Clases y reservas' },
-      { ruta: '/progreso', titulo: 'Mi progreso' }
+      { ruta: '/progreso', titulo: 'Mi progreso' },
+      // N5 (muestra): el Cliente consulta el catálogo de ejercicios (CATALOGO_EJERCICIOS, CONSULTAR, sin máquinas: EQUIPO no admite CLIENT).
+      { ruta: '/ejercicios', titulo: 'Explorar' }
     ]
   }
 ];
@@ -173,15 +180,18 @@ const ETIQUETAS_ROL: Record<string, string> = {
 
 @Component({
   selector: 'app-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, FormsModule, MarcaComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, FormsModule, MarcaComponent, MigajasComponent, PaletaComandosComponent],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css',
-  host: { '[class.contraido]': 'contraido()' }
+  host: { '[class.contraido]': 'contraido()', '[class.cajon-abierto]': 'cajonAbierto()' }
 })
 export class LayoutComponent {
   private readonly auth = inject(AuthService);
   private readonly sedesApi = inject(SedesService);
+  private readonly equiposApi = inject(EquiposService);
+  private readonly membresiasApi = inject(MembresiasService);
   protected readonly sesion = inject(SessionService);
+  private readonly paletaRef = viewChild(PaletaComandosComponent);
 
   /** Sin gimnasio activo la sesión no trae roles: el menú es el del Cliente sin afiliación. */
   private readonly sinGimnasio = computed(() => this.sesion.estado() === 'sin-establecimiento' && this.sesion.roles().length === 0);
@@ -226,6 +236,18 @@ export class LayoutComponent {
   /** «Sede · ciudad» solo si el gimnasio tiene una única sede activa (la sesión no conoce una sede). */
   protected readonly sede = signal<string | null>(null);
 
+  /** Contadores vivos del menú (N4): null mientras cargan o si el API falla (sin contador, sin error). */
+  protected readonly fueraDeServicio = signal<number | null>(null);
+  protected readonly porVencer = signal<number | null>(null);
+
+  /** Cajón deslizable en teléfono (N7) y menú del selector de establecimiento (N2). */
+  protected readonly cajonAbierto = signal(false);
+  protected readonly menuGimnasioAbierto = signal(false);
+  protected readonly iconoLupa = ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'M21 21l-4.3-4.3'];
+  protected readonly iconoReproducir = ['M6 4l14 8-14 8V4z'];
+  /** Barra inferior de 5 destinos, solo para el Cliente con gimnasio (N7). */
+  protected readonly barraInferior = computed(() => !this.sinGimnasio() && this.sesion.roles().includes('client'));
+
   constructor() {
     effect(() => {
       const activo = this.sesion.establecimiento();
@@ -247,6 +269,71 @@ export class LayoutComponent {
         this.sede.set(null);
       }
     });
+    // Contadores vivos (N4): solo donde un endpoint de lista ya existente da los datos.
+    // Equipos fuera de servicio (lista sin paginar) y membresías por vencer en 7 días
+    // (filtro expiringInDays del API). «Alumnos de hoy» no tiene fuente: Clases devuelve
+    // páginas sin agregado, así que no se cuenta.
+    effect(() => {
+      const roles = this.sesion.roles();
+      const activo = this.sesion.estado() === 'activa' && this.sesion.establecimiento() !== null;
+      if (!activo || (!roles.includes('admin') && !roles.includes('staff'))) return;
+      this.equiposApi.listar().subscribe({
+        next: (lista) => this.fueraDeServicio.set(contarFueraDeServicio(lista)),
+        error: () => this.fueraDeServicio.set(null)
+      });
+      this.membresiasApi.listar({ expiringInDays: DIAS_POR_VENCER }).subscribe({
+        next: (lista) => this.porVencer.set(lista.length),
+        error: () => this.porVencer.set(null)
+      });
+    });
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected clicFuera(evento: MouseEvent): void {
+    const destino = evento.target as HTMLElement;
+    if (this.menuGimnasioAbierto() && !destino.closest('.gimnasio-menu')) {
+      this.menuGimnasioAbierto.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  protected alEscape(): void {
+    this.menuGimnasioAbierto.set(false);
+    this.cajonAbierto.set(false);
+  }
+
+  protected abrirPaleta(): void {
+    this.paletaRef()?.abrir();
+  }
+
+  protected alternarCajon(): void {
+    this.cajonAbierto.set(!this.cajonAbierto());
+  }
+
+  protected cerrarCajon(): void {
+    this.cajonAbierto.set(false);
+  }
+
+  protected alternarMenuGimnasio(): void {
+    this.menuGimnasioAbierto.set(!this.menuGimnasioAbierto());
+  }
+
+  protected async elegirEstablecimiento(organizationId: number): Promise<void> {
+    this.menuGimnasioAbierto.set(false);
+    await this.cambiarEstablecimiento(organizationId);
+  }
+
+  /** Contador vivo de una ruta del menú, o null si no le corresponde ninguno. */
+  protected contador(ruta: string): number | null {
+    if (ruta === '/equipos') return this.fueraDeServicio();
+    if (ruta === '/membresias') return this.porVencer();
+    return null;
+  }
+
+  protected etiquetaContador(ruta: string, valor: number | null): string {
+    if (valor === null) return '';
+    if (ruta === '/equipos') return `${valor} ${valor === 1 ? 'equipo fuera de servicio' : 'equipos fuera de servicio'}`;
+    return `${valor} ${valor === 1 ? 'membresía por vencer en 7 días' : 'membresías por vencer en 7 días'}`;
   }
 
   protected async cambiarEstablecimiento(organizationId: number): Promise<void> {

@@ -1,3 +1,19 @@
+<header class="barra-superior">
+  <button type="button" class="hamburguesa" aria-controls="menu-lateral" [attr.aria-expanded]="cajonAbierto()"
+          aria-label="Abrir menú" (click)="alternarCajon()">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" aria-hidden="true">
+      <path d="M3 6h18" />
+      <path d="M3 12h18" />
+      <path d="M3 18h18" />
+    </svg>
+  </button>
+  <app-marca [tamano]="28" [nombre]="true" [sobreOscuro]="false" />
+  <button type="button" class="buscar-superior" (click)="abrirPaleta()" aria-label="Buscar comando (Control más K)">
+    <span>Buscar…</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+</header>
 <aside class="lateral" id="menu-lateral">
   <button type="button" class="alternar" [attr.aria-expanded]="!contraido()" aria-controls="menu-lateral"
           [attr.aria-label]="contraido() ? 'Expandir menú lateral' : 'Contraer menú lateral'" (click)="alternarMenu()">
@@ -6,15 +22,32 @@
   <p class="rol">{{ etiquetaRol() }}</p>
   @if (sesion.establecimiento(); as est) {
     @if (establecimientos().length > 1) {
-      <label class="gimnasio-selector">
-        <span class="nf-ayuda">Establecimiento</span>
-        <select class="nf-entrada" [ngModel]="est.organizationId" [disabled]="cambiando()"
-                (ngModelChange)="cambiarEstablecimiento($event)" name="establecimientoActivo">
-          @for (e of establecimientos(); track e.organizationId) {
-            <option [ngValue]="e.organizationId">{{ e.name }}</option>
-          }
-        </select>
-      </label>
+      <div class="gimnasio-menu">
+        <span class="nf-ayuda" id="etiqueta-gimnasio">Establecimiento</span>
+        <button type="button" class="gimnasio-boton" aria-haspopup="menu" [attr.aria-expanded]="menuGimnasioAbierto()"
+                aria-labelledby="etiqueta-gimnasio" (click)="alternarMenuGimnasio()" [disabled]="cambiando()">
+          <span>{{ est.name }}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+        @if (menuGimnasioAbierto()) {
+          <ul class="gimnasio-opciones" role="menu" aria-label="Establecimiento activo">
+            @for (e of establecimientos(); track e.organizationId) {
+              <li role="none">
+                <button type="button" role="menuitemradio" [attr.aria-checked]="e.organizationId === est.organizationId"
+                        [disabled]="cambiando()" (click)="elegirEstablecimiento(e.organizationId)">
+                  <span>{{ e.name }}</span>
+                  @if (e.organizationId === est.organizationId) {
+                    <span aria-hidden="true">✓</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
     } @else {
       <p class="gimnasio">{{ est.name }}</p>
     }
@@ -29,7 +62,7 @@
           <p class="grupo-titulo" aria-hidden="true">{{ g.titulo }}</p>
         }
         @for (o of g.opciones; track o.ruta) {
-          <a [routerLink]="o.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page" [attr.title]="contraido() ? o.titulo : null">
+          <a [routerLink]="o.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page" [attr.title]="contraido() ? o.titulo : null" (click)="cerrarCajon()">
             <svg class="icono" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               @for (d of icono(o.ruta); track $index) {
@@ -37,11 +70,24 @@
               }
             </svg>
             <span class="texto">{{ o.titulo }}</span>
+            @if (contador(o.ruta) !== null) {
+              <span class="contador" [attr.aria-label]="etiquetaContador(o.ruta, contador(o.ruta))">{{ contador(o.ruta) }}</span>
+            }
           </a>
         }
       </div>
     }
   </nav>
+  <button type="button" class="buscar" (click)="abrirPaleta()" [attr.title]="contraido() ? 'Buscar comando' : null">
+    <svg class="icono" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      @for (d of iconoLupa; track $index) {
+        <path [attr.d]="d" />
+      }
+    </svg>
+    <span class="texto">Buscar</span>
+    <kbd class="texto">Ctrl K</kbd>
+  </button>
   <div class="usuario">
     @if (sesion.usuario(); as u) {
       <a class="perfil-enlace" routerLink="/mi-perfil" aria-label="Mi perfil">
@@ -63,6 +109,9 @@
     </button>
   </div>
 </aside>
+@if (cajonAbierto()) {
+  <button type="button" class="cajon-fondo" (click)="cerrarCajon()" aria-label="Cerrar menú"></button>
+}
 <main>
   @if (sesion.estado() === 'error') {
     <p class="nf-alerta" role="alert">
@@ -76,5 +125,58 @@
       <button type="button" class="nf-boton-texto" (click)="sesion.mensaje.set(null)">Cerrar</button>
     </p>
   }
+  <app-migajas />
   <router-outlet />
 </main>
+<app-paleta-comandos [grupos]="grupos()" />
+@if (barraInferior()) {
+  <nav class="barra-inferior" aria-label="Destinos principales">
+    <a routerLink="/inicio" routerLinkActive="activa" ariaCurrentWhenActive="page">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @for (d of icono('/inicio'); track $index) {
+          <path [attr.d]="d" />
+        }
+      </svg>
+      <span>Inicio</span>
+    </a>
+    <a routerLink="/rutinas" routerLinkActive="activa" ariaCurrentWhenActive="page">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @for (d of icono('/rutinas'); track $index) {
+          <path [attr.d]="d" />
+        }
+      </svg>
+      <span>Rutinas</span>
+    </a>
+    <a routerLink="/rutinas" class="central" aria-label="Entrenar: abrir mis rutinas">
+      <span class="central-boton" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          @for (d of iconoReproducir; track $index) {
+            <path [attr.d]="d" />
+          }
+        </svg>
+      </span>
+      <span>Entrenar</span>
+    </a>
+    <a routerLink="/clases-reservas" routerLinkActive="activa" ariaCurrentWhenActive="page" aria-label="Clases y reservas">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @for (d of icono('/clases-reservas'); track $index) {
+          <path [attr.d]="d" />
+        }
+      </svg>
+      <span>Clases</span>
+    </a>
+    <a routerLink="/progreso" routerLinkActive="activa" ariaCurrentWhenActive="page" aria-label="Mi progreso">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @for (d of icono('/progreso'); track $index) {
+          <path [attr.d]="d" />
+        }
+      </svg>
+      <span>Progreso</span>
+    </a>
+  </nav>
+}
