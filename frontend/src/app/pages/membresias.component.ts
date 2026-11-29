@@ -12,6 +12,7 @@ import {
   MembresiasService
 } from '../core/membresias.service';
 import { DatosPagoContratacion, MetodoPago } from '../core/pagos.service';
+import { Reserva, ReservasService } from '../core/reservas.service';
 import { Plan, PlanesService } from '../core/planes.service';
 import { SessionService } from '../core/session.service';
 import { PagosComponent } from './pagos.component';
@@ -250,13 +251,13 @@ const VISTAS: { valor: Vista; etiqueta: string }[] = [
                       reemplaza contratando una nueva.
                     </p>
                   }
-                  @if (m.status === 'active') {
+                  @if (m.status === 'active' && m.effectiveStatus !== 'expired') {
                     <button type="button" class="nf-boton-sec" (click)="pedirMotivo(m, 'suspender')">Suspender</button>
                   }
                   @if (m.status === 'suspended') {
                     <button type="button" class="nf-boton-sec" (click)="pedirMotivo(m, 'reactivar')">Reactivar</button>
                   }
-                  @if (m.status !== 'cancelled') {
+                  @if (m.status !== 'cancelled' && m.effectiveStatus !== 'expired') {
                     <button type="button" class="nf-boton-sec" (click)="pedirMotivo(m, 'cancelar')">Cancelar</button>
                   }
                 </td>
@@ -309,9 +310,26 @@ const VISTAS: { valor: Vista; etiqueta: string }[] = [
       @if (motivo(); as mo) {
         <form class="nf-tarjeta" (ngSubmit)="confirmarMotivo()" novalidate>
           <h2>{{ tituloAccion(mo.accion) }} · {{ mo.membresia.memberName }}</h2>
+          @if (mo.accion === 'cancelar') {
+            <p class="nf-ayuda" role="note">Cancelar es definitivo: la membresía no se puede reactivar.</p>
+          }
+          @if (mo.accion !== 'reactivar') {
+            @if (reservasAfectadas().length > 0) {
+              <div class="nf-ayuda" role="note">
+                Se cancelan las reservas de clases próximas de este cliente:
+                <ul>
+                  @for (r of reservasAfectadas(); track r.id) {
+                    <li>{{ r.className }} · {{ r.classStartsAt | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</li>
+                  }
+                </ul>
+              </div>
+            } @else {
+              <p class="nf-ayuda" role="note">Si tiene reservas de clases próximas, se cancelan.</p>
+            }
+          }
           <label class="nf-rejilla">
-            Motivo
-            <textarea name="motivo" rows="2" [(ngModel)]="mo.texto"></textarea>
+            Motivo (obligatorio)
+            <textarea name="motivo" rows="2" required [(ngModel)]="mo.texto"></textarea>
           </label>
           @if (errorMotivo()) {
             <p class="nf-error-campo" role="alert">{{ errorMotivo() }}</p>
@@ -331,6 +349,8 @@ export class MembresiasComponent implements OnInit {
   private readonly clientesApi = inject(ClientesService);
   private readonly planesApi = inject(PlanesService);
   private readonly sesion = inject(SessionService);
+  private readonly reservasApi = inject(ReservasService);
+  protected readonly reservasAfectadas = signal<Reserva[]>([]);
 
   protected readonly vistas = VISTAS;
   protected readonly esStaff = computed(() => this.sesion.roles().includes('staff'));
@@ -441,7 +461,9 @@ export class MembresiasComponent implements OnInit {
           this.guardando.set(false);
           const { campo, mensaje } = errorDeApi(e);
           if (campo && e.status === 400) this.errores.set({ [campo]: mensaje });
-          else this.errorGeneral.set(mensaje);
+          else if (e.status === 409 && /solap/i.test(mensaje)) {
+            this.errorGeneral.set('Este cliente ya tiene una membresía vigente en ese período. Usa Renovar en su fila.');
+          } else this.errorGeneral.set(mensaje);
         }
       });
   }
@@ -476,12 +498,23 @@ export class MembresiasComponent implements OnInit {
 
   protected pedirMotivo(membresia: Membresia, accion: Accion) {
     this.errorMotivo.set(null);
+    this.reservasAfectadas.set([]);
     this.motivo.set({ membresia, accion, texto: '' });
+    if (accion !== 'reactivar') {
+      this.reservasApi.listar({ memberId: membresia.memberId, status: 'confirmed' }).subscribe({
+        next: (l) => this.reservasAfectadas.set(l.filter((r) => new Date(r.classStartsAt).getTime() > Date.now())),
+        error: () => this.reservasAfectadas.set([])
+      });
+    }
   }
 
   protected confirmarMotivo() {
     const mo = this.motivo();
     if (!mo) return;
+    if (!mo.texto.trim()) {
+      this.errorMotivo.set('Escribe el motivo: es obligatorio.');
+      return;
+    }
     this.guardando.set(true);
     const peticion = {
       suspender: () => this.api.suspender(mo.membresia.id, mo.texto),

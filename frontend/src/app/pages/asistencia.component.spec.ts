@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { SessionService } from '../core/session.service';
 import { AsistenciaComponent } from './asistencia.component';
 
@@ -22,16 +23,27 @@ describe('AsistenciaComponent', () => {
   let fixture: ComponentFixture<AsistenciaComponent>;
   let http: HttpTestingController;
 
-  async function montar(roles: string[], datos: object[] = [dentro, cerrado], sedes: object[] = [sede]) {
+  async function montar(
+    roles: string[],
+    datos: object[] = [dentro, cerrado],
+    sedes: object[] = [sede],
+    params: Record<string, string> = {}
+  ) {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(params) } } }
+      ]
+    });
     TestBed.inject(SessionService).roles.set(roles);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AsistenciaComponent);
     fixture.detectChanges();
-    const puedeRegistrar = roles.includes('client') || roles.includes('staff');
+    const puedeRegistrar = (roles.includes('client') || roles.includes('staff')) && !params['historial'];
     if (puedeRegistrar) http.expectOne({ method: 'GET', url: '/api/branches' }).flush(sedes);
-    if (roles.includes('staff')) {
+    if (roles.includes('staff') && puedeRegistrar) {
       http.expectOne((r) => r.url === '/api/clients').flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
     }
     http.expectOne({ method: 'GET', url: '/api/check-ins' }).flush(datos);
@@ -111,6 +123,13 @@ describe('AsistenciaComponent', () => {
     expect(el().querySelectorAll('tbody button')).toHaveLength(0);
     expect(el().querySelectorAll('tbody tr')[0].textContent).toContain('El propio cliente');
     expect(el().querySelectorAll('tbody tr')[1].textContent).toContain('Luis Gómez');
+  });
+
+  it('H02: con ?historial=1 el Staff ve solo el historial de entradas, sin formulario de registro', async () => {
+    await montar(['staff'], [dentro, cerrado], [sede], { historial: '1' });
+    expect(el().querySelector('h1')!.textContent).toContain('Historial de entradas');
+    expect(el().querySelector('form')).toBeNull();
+    expect(el().querySelectorAll('tbody tr')).toHaveLength(2);
   });
 
   it('el Staff exige elegir el cliente y envía su memberId', async () => {

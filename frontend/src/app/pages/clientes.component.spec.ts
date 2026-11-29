@@ -712,6 +712,65 @@ describe('ClientesComponent', () => {
     el().querySelector<HTMLButtonElement>('.ver')!.click();
     http.expectOne('/api/clients/5').flush(detalle);
     await refrescar();
-    expect(el().querySelector('aside a[href="/alumnos"]')?.textContent).toContain('Asignar entrenador');
+    const enlace = el().querySelector('aside a[href^="/alumnos"]')!;
+    expect(enlace.textContent).toContain('Asignar entrenador');
+    expect(enlace.getAttribute('href')).toContain('cliente=' + detalle.memberId);
+  });
+
+  it('G01: con userId en la ficha, «Dar contraseña temporal» pide confirmar y muestra la clave una sola vez', async () => {
+    await cargar();
+    el().querySelector<HTMLButtonElement>('.ver')!.click();
+    http.expectOne('/api/clients/5').flush({ ...detalle, userId: 77 });
+    await refrescar();
+    boton('Dar contraseña temporal').click();
+    await refrescar();
+    boton('Sí, cerrar sus sesiones y crear la clave').click();
+    http.expectOne({ method: 'POST', url: '/api/auth/users/77/password-reset' }).flush({ temporaryPassword: 'Tmp-Clave-123' });
+    await refrescar();
+    expect(el().querySelector('.temporal code')?.textContent).toBe('Tmp-Clave-123');
+    boton('Ya la copié').click();
+    await refrescar();
+    expect(el().textContent).not.toContain('Tmp-Clave-123');
+  });
+
+  it('G17: el texto legal en markdown se muestra sin marcadores', () => {
+    const c = fixture.componentInstance as unknown as { textoLegible(t: string): string };
+    expect(c.textoLegible('## 2. Parte A\nTexto **importante** aquí')).toBe('2. Parte A\nTexto importante aquí');
+  });
+
+  it('G01: sin userId en la ficha no se ofrece el botón', async () => {
+    await cargar();
+    el().querySelector<HTMLButtonElement>('.ver')!.click();
+    http.expectOne('/api/clients/5').flush(detalle);
+    await refrescar();
+    expect(el().textContent).not.toContain('Dar contraseña temporal');
+  });
+
+  it('G03: una búsqueda sin resultados avisa «¿Se registró sola?» y lleva a Afiliar cliente', async () => {
+    await cargar(pagina([]));
+    expect(el().textContent).toContain('¿Se registró sola?');
+    el().querySelector<HTMLButtonElement>('.aviso-registro button')!.click();
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/health-insurance-providers' }).flush([]);
+    http.expectOne({ method: 'GET', url: '/api/legal/policy' }).flush(politica);
+    http.expectOne({ method: 'GET', url: '/api/membership-plans' }).flush(PLANES);
+    await refrescar();
+    expect(el().querySelector('input[name="documentNumber"]')).not.toBeNull();
+  });
+
+  it('G03: al encontrar a la persona en el paso 1 se precargan nombre y apellido', async () => {
+    await cargar();
+    await abrirRegistro();
+    escribir('documentNumber', '3030');
+    marcar('documentoVerificado', true);
+    marcar('personaPresente', true);
+    await refrescar();
+    boton('Buscar por documento').click();
+    http.expectOne((r) => r.url === '/api/clients/search').flush({ firstName: 'Camila', lastName: 'Rojas' });
+    await refrescar();
+    boton('Continuar').click();
+    await refrescar();
+    expect(el().querySelector<HTMLInputElement>('input[name="firstName"]')!.value).toBe('Camila');
+    expect(el().querySelector<HTMLInputElement>('input[name="lastName"]')!.value).toBe('Rojas');
   });
 });

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   ClientesService,
   DatosCliente,
@@ -16,6 +16,7 @@ import { Eps, EpsService } from '../core/eps.service';
 import { errorDeApi, TipoDocumento } from '../core/establecimientos.service';
 import { Membresia, MembresiasService } from '../core/membresias.service';
 import { ETIQUETA_METODO, MetodoPago } from '../core/pagos.service';
+import { PersonalService } from '../core/personal.service';
 import { Plan, PlanesService } from '../core/planes.service';
 
 const MEMBRESIA: Record<EstadoMembresia, string> = {
@@ -134,7 +135,7 @@ const TAMANO_PAGINA = 20;
     }
     .rejilla {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
       gap: var(--espacio-3);
     }
     .busqueda {
@@ -194,6 +195,14 @@ const TAMANO_PAGINA = 20;
     }
     .pasos li.hecho {
       color: var(--texto);
+    }
+    .temporal code {
+      display: inline-block;
+      padding: var(--espacio-2) var(--espacio-3);
+      font-size: 1.125rem;
+      background: color-mix(in srgb, var(--texto) 8%, var(--superficie));
+      border-radius: var(--radio);
+      user-select: all;
     }
     .verificacion {
       display: grid;
@@ -393,6 +402,11 @@ const TAMANO_PAGINA = 20;
           } @else if (pagina(); as p) {
             @if (p.content.length === 0) {
               <p class="nf-vacio">No hay clientes que coincidan con la búsqueda.</p>
+              <p class="nf-ayuda aviso-registro">
+                ¿Se registró sola? Usa
+                <button type="button" class="nf-boton-sec" (click)="nuevo()">Afiliar cliente</button>
+                para sumarla a este gimnasio.
+              </p>
             } @else {
               <div class="nf-tabla-envoltorio">
                 <table class="nf-tabla">
@@ -647,8 +661,8 @@ const TAMANO_PAGINA = 20;
                         {{ politicaVigente.status }}
                       }
                     </p>
-                    <div class="politica" tabindex="0" aria-label="Texto de la política de datos personales">{{ politicaVigente.privacyText }}</div>
-                    <div class="politica" tabindex="0" aria-label="Texto de la autorización de datos de salud">{{ politicaVigente.healthText }}</div>
+                    <div class="politica" tabindex="0" aria-label="Texto de la política de datos personales">{{ textoLegible(politicaVigente.privacyText) }}</div>
+                    <div class="politica" tabindex="0" aria-label="Texto de la autorización de datos de salud">{{ textoLegible(politicaVigente.healthText) }}</div>
                   }
                   @if (errorPolitica()) {
                     <p class="nf-error-campo" role="alert">{{ errorPolitica() }}</p>
@@ -880,8 +894,34 @@ const TAMANO_PAGINA = 20;
             </dl>
             <p class="nf-ayuda">Ver la EPS y los contactos de emergencia queda registrado en auditoría.</p>
             <p>
-              <a class="nf-boton-sec" routerLink="/alumnos">Asignar entrenador</a>
+              <a class="nf-boton-sec" routerLink="/alumnos" [queryParams]="{ cliente: d.memberId, q: d.documentNumber }">Asignar entrenador</a>
             </p>
+            @if (claveTemporal(); as t) {
+              <div class="temporal" role="status">
+                <p>Contraseña temporal de {{ d.firstName }} {{ d.lastName }} (se muestra una sola vez):</p>
+                <p>
+                  <code>{{ t }}</code>
+                </p>
+                <button type="button" class="nf-boton-sec" (click)="claveTemporal.set(null)">Ya la copié</button>
+              </div>
+            }
+            @if (d.userId) {
+              <div class="acciones" aria-label="Contraseña de la cuenta">
+                @if (confirmandoClave()) {
+                  <button type="button" class="confirmar-clave nf-boton-sec nf-boton-peligro" (click)="darClave(d)">
+                    Sí, cerrar sus sesiones y crear la clave
+                  </button>
+                  <button type="button" class="nf-boton-sec" (click)="confirmandoClave.set(false)">No</button>
+                } @else {
+                  <button type="button" class="clave nf-boton-sec" (click)="confirmandoClave.set(true)">
+                    Dar contraseña temporal
+                  </button>
+                }
+              </div>
+              @if (errorClave()) {
+                <p class="nf-alerta" role="alert">{{ errorClave() }}</p>
+              }
+            }
           </aside>
         }
       </div>
@@ -893,6 +933,8 @@ export class ClientesComponent implements OnInit {
   private readonly epsApi = inject(EpsService);
   private readonly planesApi = inject(PlanesService);
   private readonly membresiasApi = inject(MembresiasService);
+  private readonly personalApi = inject(PersonalService);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly pasos = [
     { n: 1 as Paso, titulo: 'Buscar' },
@@ -944,6 +986,10 @@ export class ClientesComponent implements OnInit {
   protected readonly renovando = signal(false);
   protected readonly errorRenovar = signal<string | null>(null);
 
+  protected readonly claveTemporal = signal<string | null>(null);
+  protected readonly confirmandoClave = signal(false);
+  protected readonly errorClave = signal<string | null>(null);
+
   protected readonly hayPanel = computed(() => !!this.formulario() || !!this.renovacion() || !!this.detalle());
 
   private paginaActual = 0;
@@ -953,6 +999,27 @@ export class ClientesComponent implements OnInit {
 
   ngOnInit() {
     this.cargar();
+    // Recepción → «Afiliar cliente» llega con ?afiliar=1 y abre el panel directamente (H01).
+    if (this.ruta.snapshot.queryParamMap.get('afiliar') === '1') this.nuevo();
+  }
+
+  /** El texto legal llega en markdown: quita los marcadores (##, **) para leerlo como texto plano. */
+  protected textoLegible(texto: string): string {
+    return texto
+      .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+      .replace(/\*\*([\s\S]+?)\*\*/g, '$1')
+      .replace(/__([\s\S]+?)__/g, '$1');
+  }
+
+  /** POST /auth/users/{userId}/password-reset: la clave se muestra una sola vez (G01). */
+  protected darClave(d: DetalleCliente) {
+    if (!d.userId) return;
+    this.errorClave.set(null);
+    this.confirmandoClave.set(false);
+    this.personalApi.restablecerContrasena(d.userId).subscribe({
+      next: (r) => this.claveTemporal.set(r.temporaryPassword),
+      error: (e: HttpErrorResponse) => this.errorClave.set(errorDeApi(e).mensaje)
+    });
   }
 
   protected etiquetaMembresia(estado: EstadoMembresia): string {
@@ -1004,6 +1071,9 @@ export class ClientesComponent implements OnInit {
       next: (d) => {
         this.formulario.set(null);
         this.renovacion.set(null);
+        this.claveTemporal.set(null);
+        this.confirmandoClave.set(false);
+        this.errorClave.set(null);
         this.detalle.set(d);
       },
       error: (e: HttpErrorResponse) => {
@@ -1014,6 +1084,7 @@ export class ClientesComponent implements OnInit {
   }
 
   protected cerrarDetalle() {
+    this.claveTemporal.set(null);
     this.detalle.set(null);
   }
 
@@ -1081,6 +1152,9 @@ export class ClientesComponent implements OnInit {
       next: (persona) => {
         this.buscandoPersona.set(false);
         this.personaEncontrada.set(persona);
+        // Precarga solo lo que el API devuelve (nombre y apellido), sin pisar lo que ya se escribió.
+        if (!f.firstName.trim()) f.firstName = persona.firstName;
+        if (!f.lastName.trim()) f.lastName = persona.lastName;
       },
       error: (e: HttpErrorResponse) => {
         this.buscandoPersona.set(false);
