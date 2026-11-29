@@ -12,8 +12,8 @@ import { MarcaComponent } from '../layout/marca.component';
   template: `
     <div class="pagina">
       <section class="panel">
-        <img class="foto" [src]="imagen()" alt="" />
-        <div class="velo"></div>
+        <img class="foto" [class.zoom]="zoom()" [src]="imagen()" alt="" (error)="$any($event.target).hidden = true" />
+        <div class="velo" [class.zoom]="zoom()"></div>
         <div class="arriba">
           <a routerLink="/" aria-label="NexFit, inicio"><app-marca [tamano]="40" [sobreOscuro]="true" /></a>
           @if (gimnasio(); as g) {
@@ -68,10 +68,30 @@ import { MarcaComponent } from '../layout/marca.component';
       object-fit: cover;
       opacity: 0.55;
     }
+    .foto.zoom {
+      opacity: 1;
+      animation: kb 25s ease-out forwards;
+    }
+    @keyframes kb {
+      from {
+        transform: scale(1.12) translate(1%, 1%);
+      }
+      to {
+        transform: scale(1) translate(0, 0);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .foto.zoom {
+        animation: none;
+      }
+    }
     .velo {
       position: absolute;
       inset: 0;
       background: linear-gradient(180deg, rgba(18, 21, 26, 0.92) 0%, rgba(18, 21, 26, 0.35) 45%, rgba(18, 21, 26, 0.95) 100%);
+    }
+    .velo.zoom {
+      background: linear-gradient(180deg, rgba(18, 21, 26, 0.8) 0%, rgba(18, 21, 26, 0.05) 40%, rgba(18, 21, 26, 0.78) 100%);
     }
     .arriba,
     .abajo {
@@ -157,6 +177,8 @@ export class AuthSplitComponent {
   readonly texto = input.required<string>();
   readonly titular = input('');
   readonly grande = input(false);
+  /** Zoom lento sobre la foto del panel; se apaga con prefers-reduced-motion. */
+  readonly zoom = input(false);
   readonly gimnasio = input<string | null>(null);
   readonly ancho = input(420);
 }
