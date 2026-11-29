@@ -48,7 +48,7 @@ describe('InicioSinGimnasioComponent', () => {
   it('dice que aún no está afiliado y qué hacer ahora, en español claro', async () => {
     await montar();
 
-    expect(el().querySelector('h1')?.textContent).toContain('Aún no estás afiliado');
+    expect(el().querySelector('h1')?.textContent).toContain('Aún no tienes afiliación');
     expect(el().textContent).toContain('Ve a recepción de un gimnasio con tu documento.');
     expect(el().textContent).toContain('te afilian y eligen tu plan');
     expect(el().textContent).toContain('no puedes registrar entradas, reservar clases ni ver rutinas');
@@ -107,7 +107,7 @@ describe('InicioSinGimnasioComponent', () => {
       http.expectOne('/api/auth/establishments').flush([]);
       await estabilizar();
 
-      expect(el().querySelector('.revisar [role="status"]')?.textContent).toContain('Todavía no apareces afiliado');
+      expect(el().querySelector('.revisar [role="status"]')?.textContent).toContain('Todavía no tienes afiliación');
       expect(navegar).not.toHaveBeenCalled();
     });
 

@@ -252,9 +252,9 @@ describe('PanelComponent', () => {
     const bloque = el().querySelector('[aria-labelledby="titulo-entrenadores"]')!.textContent!;
     expect(bloque).toContain('Carlos Ramírez');
     expect(bloque).toContain('Fuerza · Hipertrofia');
-    expect(bloque).toContain('24 alumnos');
+    expect(bloque).toContain('24 clientes');
     expect(bloque).toContain('Sin especialidad');
-    expect(bloque).toContain('1 alumno');
+    expect(bloque).toContain('1 cliente');
   });
 
   it('si una lectura secundaria falla, avisa con role="alert" y el resto sigue visible', async () => {

@@ -383,7 +383,7 @@ function aMs(fecha: string): number {
                     <span>
                       <strong>{{ i.memberName }}</strong>
                       <span class="nf-ayuda">
-                        Registró: {{ i.registeredByName ?? 'él mismo' }} · {{ i.checkInAt | date: 'HH:mm' : '-0500' }}
+                        Registró: {{ i.registeredByName ?? 'la propia persona' }} · {{ i.checkInAt | date: 'HH:mm' : '-0500' }}
                       </span>
                     </span>
                     @if (i.checkOutAt === null) {

@@ -72,7 +72,7 @@ describe('RecepcionComponent', () => {
     expect(filas).toHaveLength(2);
     expect(filas[0].textContent).toContain('Registró: Natalia R.');
     expect(filas[0].textContent).toContain('Registrar salida');
-    expect(filas[1].textContent).toContain('Registró: él mismo');
+    expect(filas[1].textContent).toContain('Registró: la propia persona');
     expect(filas[1].textContent).toContain('Salió');
   });
 

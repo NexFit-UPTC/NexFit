@@ -120,7 +120,7 @@ import { SessionService } from '../core/session.service';
                   }
                 </td>
                 @if (!esCliente()) {
-                  <td>{{ i.registeredByName ?? 'El propio cliente' }}</td>
+                  <td>{{ i.registeredByName ?? 'La propia persona' }}</td>
                 }
                 <td class="nf-acciones">
                   @if (puedeRegistrar() && !i.checkOutAt) {

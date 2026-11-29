@@ -221,7 +221,7 @@ const TAMANO_PAGINA = 12;
                             @for (pl of d.plans; track $index) {
                               <li>
                                 <strong>{{ pl.name }}</strong> · {{ pl.price | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} ·
-                                {{ pl.durationDays }} días
+                                {{ pl.durationDays }} {{ pl.durationDays === 1 ? 'día' : 'días' }}
                               </li>
                             }
                           </ul>

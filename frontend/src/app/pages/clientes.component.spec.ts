@@ -581,7 +581,7 @@ describe('ClientesComponent', () => {
     http.expectOne({ method: 'POST', url: '/api/clients' }).flush({ userId: 30, memberId: 40, temporaryPassword: 'Temp-123-abc' }, { status: 201, statusText: 'Created' });
     http.expectOne({ method: 'POST', url: '/api/memberships' }).flush({ message: 'El plan ya no está disponible' }, { status: 409, statusText: 'x' });
     await refrescar();
-    expect(el().textContent).toContain('ya quedó afiliado, pero no se pudo contratar el plan: El plan ya no está disponible');
+    expect(el().textContent).toContain('ya tiene afiliación, pero no se pudo contratar el plan: El plan ya no está disponible');
     expect(el().textContent).toContain('Temp-123-abc');
 
     boton('Reintentar contratación').click();

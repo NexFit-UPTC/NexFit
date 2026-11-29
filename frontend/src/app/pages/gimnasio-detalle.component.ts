@@ -68,7 +68,7 @@ type Estado = 'cargando' | 'listo' | 'no-encontrado' | 'error';
                       <li class="nf-tarjeta plan">
                         <h3>{{ p.name }}</h3>
                         <p class="precio">{{ p.price | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</p>
-                        <p class="nf-ayuda">{{ p.durationDays }} días de acceso</p>
+                        <p class="nf-ayuda">{{ p.durationDays }} {{ p.durationDays === 1 ? 'día' : 'días' }} de acceso</p>
                       </li>
                     }
                   </ul>

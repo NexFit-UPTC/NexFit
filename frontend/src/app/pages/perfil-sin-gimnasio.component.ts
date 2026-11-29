@@ -27,7 +27,7 @@ import { CambiarContrasenaComponent } from './cambiar-contrasena.component';
 
       <section class="nf-tarjeta tarjeta" aria-labelledby="t-estado">
         <h2 id="t-estado">Tu estado</h2>
-        <p>Todavía no estás afiliado a ningún gimnasio. Cuando recepción te afilie, aquí verás tus datos de salud y de contacto.</p>
+        <p>Todavía no tienes afiliación a ningún gimnasio. Cuando recepción te afilie, aquí verás tus datos de salud y de contacto.</p>
       </section>
 
       <section class="nf-tarjeta tarjeta" aria-labelledby="t-salud">

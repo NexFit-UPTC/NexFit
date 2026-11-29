@@ -7,7 +7,7 @@ import { AuthShellComponent } from './auth-shell.component';
 
 const ROLES: Record<string, string> = {
   admin: 'Administrador',
-  staff: 'Staff',
+  staff: 'Recepción',
   trainer: 'Entrenador',
   client: 'Cliente'
 };
@@ -55,7 +55,7 @@ export class EstablecimientoComponent implements OnInit {
       if (lista.length === 0) await this.router.navigateByUrl('/afiliacion', { replaceUrl: true });
     } catch {
       // El 401 ya lo atendió el interceptor (vuelve al login); aquí quedan las fallas de red o del servidor.
-      this.error.set('No se pudieron cargar tus establecimientos. Inténtalo de nuevo.');
+      this.error.set('No se pudieron cargar tus gimnasios. Inténtalo de nuevo.');
     } finally {
       this.cargando.set(false);
     }
@@ -75,8 +75,8 @@ export class EstablecimientoComponent implements OnInit {
     } catch (err) {
       this.error.set(
         err instanceof HttpErrorResponse && err.status === 400
-          ? 'Ese establecimiento ya no está disponible para ti.'
-          : 'No se pudo elegir el establecimiento. Inténtalo de nuevo.'
+          ? 'Ese gimnasio ya no está disponible para ti.'
+          : 'No se pudo elegir el gimnasio. Inténtalo de nuevo.'
       );
     } finally {
       this.eligiendo.set(null);
