@@ -403,4 +403,43 @@ describe('PanelComponent · Master (mockup 23)', () => {
     await estabilizar();
     expect(el().querySelector('[role="alert"]')!.textContent).toContain('No se pudieron cargar');
   });
+
+  function buscarCorreo(correo: string) {
+    const entrada = el().querySelector<HTMLInputElement>('input[name="correoCuenta"]')!;
+    entrada.value = correo;
+    entrada.dispatchEvent(new Event('input'));
+    el().querySelector<HTMLFormElement>('form.cuenta')!.dispatchEvent(new Event('submit'));
+  }
+
+  it('busca una cuenta por correo y muestra la contraseña temporal una sola vez', async () => {
+    await cargarMaster();
+    buscarCorreo('ana@correo.co');
+    const busqueda = http.expectOne((r) => r.url === '/api/auth/users/lookup');
+    expect(busqueda.request.params.get('email')).toBe('ana@correo.co');
+    busqueda.flush({ id: 7, firstName: 'Ana', lastName: 'Pérez', email: 'ana@correo.co' });
+    await estabilizar();
+    expect(el().textContent).toContain('Ana Pérez');
+
+    const boton = Array.from(el().querySelectorAll('button')).find((b) => b.textContent!.includes('Generar contraseña temporal'))!;
+    boton.click();
+    http.expectOne({ method: 'POST', url: '/api/auth/users/7/password-reset' }).flush({ temporaryPassword: 'Temp-123-abc' });
+    await estabilizar();
+    expect(el().textContent).toContain('Temp-123-abc');
+  });
+
+  it('avisa junto a la búsqueda si no hay una cuenta con ese correo', async () => {
+    await cargarMaster();
+    buscarCorreo('nadie@correo.co');
+    http.expectOne((r) => r.url === '/api/auth/users/lookup').flush({ message: 'No hay una cuenta con ese correo' }, { status: 404, statusText: 'Not Found' });
+    await estabilizar();
+    expect(el().textContent).toContain('No hay una cuenta con ese correo.');
+    expect(el().textContent).not.toContain('Generar contraseña temporal');
+  });
+
+  it('no busca si el correo está vacío', async () => {
+    await cargarMaster();
+    buscarCorreo('  ');
+    await estabilizar();
+    expect(el().textContent).toContain('Escribe el correo de la cuenta.');
+  });
 });
