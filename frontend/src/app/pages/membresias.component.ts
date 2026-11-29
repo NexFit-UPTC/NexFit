@@ -69,6 +69,11 @@ const VISTAS: { valor: Vista; etiqueta: string }[] = [
       border-radius: 10px;
       cursor: pointer;
     }
+    .regla-vencida {
+      flex-basis: 100%;
+      margin: 0;
+      max-width: 36ch;
+    }
     .pestanas button[aria-pressed='true'] {
       background: var(--superficie);
       box-shadow: 0 1px 3px rgba(18, 21, 26, 0.18);
@@ -236,6 +241,15 @@ const VISTAS: { valor: Vista; etiqueta: string }[] = [
                   @if (esStaff() && m.effectiveStatus === 'current') {
                     <button type="button" class="nf-boton-sec" (click)="renovar(m)">Renovar</button>
                   }
+                  @if (m.effectiveStatus === 'expired') {
+                    @if (esStaff()) {
+                      <button type="button" class="nf-boton" (click)="abrirContratacion(m)">Contrata una nueva membresía</button>
+                    }
+                    <p class="nf-ayuda regla-vencida">
+                      Venció el {{ m.endDate | date: 'dd/MM/yyyy' }}. Solo se renueva una membresía vigente; una vencida se
+                      reemplaza contratando una nueva.
+                    </p>
+                  }
                   @if (m.status === 'active') {
                     <button type="button" class="nf-boton-sec" (click)="pedirMotivo(m, 'suspender')">Suspender</button>
                   }
@@ -368,7 +382,8 @@ export class MembresiasComponent implements OnInit {
     this.recargar();
   }
 
-  protected abrirContratacion() {
+  /** Con una membresía vencida de referencia, abre la contratación ya dirigida a ese cliente. */
+  protected abrirContratacion(vencida?: Membresia) {
     this.errores.set({});
     this.errorGeneral.set(null);
     this.aviso.set(null);
@@ -382,7 +397,12 @@ export class MembresiasComponent implements OnInit {
       estadoPago: 'completed',
       referencia: ''
     });
-    this.clientesApi.listar({ active: true, size: 20 }).subscribe((p) => this.clientes.set(p.content));
+    if (vencida) {
+      this.contratacion.update((f) => (f ? { ...f, clienteBusqueda: vencida.memberName, memberId: vencida.memberId } : f));
+      this.buscarClientes(vencida.memberName);
+    } else {
+      this.clientesApi.listar({ active: true, size: 20 }).subscribe((p) => this.clientes.set(p.content));
+    }
     this.planesApi.listar().subscribe((ps) => this.planes.set(ps.filter((p) => p.active)));
   }
 

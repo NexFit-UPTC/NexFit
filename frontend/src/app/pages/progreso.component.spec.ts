@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ProgresoComponent } from './progreso.component';
+import { fechaCorta, marcasDePeso, ProgresoComponent } from './progreso.component';
 
 const progreso = {
   today: '2026-11-07', streak: 3, weeklyGoal: 4, weekCount: 2, weekStart: '2026-11-02', weekEnd: '2026-11-08',
@@ -84,11 +84,104 @@ describe('ProgresoComponent', () => {
       { id: 3, measuredOn: '2026-11-05', weightKg: 64.2 }
     ]);
     expect(el().querySelector('[data-testid="peso-actual"]')?.textContent).toContain('64.2');
-    expect(el().querySelector('[data-testid="peso-cambio"]')?.textContent).toContain('-1.9 kg desde el primer registro');
+    const cambio = el().querySelector('[data-testid="peso-cambio"]')?.textContent?.replace(/\s+/g, ' ');
+    expect(cambio).toContain('Cambio en este periodo: -1.9 kg');
+    expect(cambio).toContain('de 66.1 kg el 20 sep 2026 a 64.2 kg el 5 nov 2026');
+    expect(el().textContent).toContain('Peso actual, registrado el 5 nov 2026');
     expect(el().querySelectorAll('svg.grafica circle')).toHaveLength(3);
     clic('6 meses');
     await estabilizar();
     expect(el().querySelector('[aria-label="Rango del gráfico"] [aria-pressed="true"]')?.textContent?.trim()).toBe('6 meses');
+  });
+
+  describe('gráfica de peso', () => {
+    const pesos = [
+      { id: 1, measuredOn: '2026-09-20', weightKg: 66.1 },
+      { id: 2, measuredOn: '2026-10-20', weightKg: 65.0 },
+      { id: 3, measuredOn: '2026-11-05', weightKg: 64.2 }
+    ];
+    const textos = (selector: string) => Array.from(el().querySelectorAll(selector)).map((t) => t.textContent?.trim());
+
+    it('tiene ejes con valores de kg, la fecha inicial y la final, y una descripción para lectores de pantalla', async () => {
+      await montar([rutina], progreso, historial, pesos);
+
+      expect(textos('svg.grafica .eje-y')).toEqual(['64', '65', '66', '67']);
+      expect(textos('svg.grafica .eje-x')).toEqual(['20 sep 2026', '5 nov 2026']);
+      expect(el().querySelector('svg.grafica .titulo-eje')?.textContent).toBe('kg');
+      expect(el().querySelectorAll('svg.grafica line.eje')).toHaveLength(2);
+      expect(el().querySelector('svg.grafica')?.getAttribute('aria-label')).toBe(
+        'Evolución del peso: de 66.1 kg el 20 sep 2026 a 64.2 kg el 5 nov 2026'
+      );
+    });
+
+    it('escribe el peso actual y el cambio, y el cambio sigue al periodo elegido', async () => {
+      await montar([rutina], progreso, historial, [{ id: 0, measuredOn: '2026-05-01', weightKg: 70 }, ...pesos]);
+
+      // 3 meses: no incluye el registro de mayo.
+      expect(el().querySelector('[data-testid="peso-actual"]')?.textContent).toContain('64.2');
+      expect(el().querySelector('[data-testid="peso-cambio"]')?.textContent).toContain('-1.9 kg');
+      clic('Todo');
+      await estabilizar();
+      expect(el().querySelector('[data-testid="peso-cambio"]')?.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Cambio en este periodo: -5.8 kg (de 70 kg el 1 may 2026 a 64.2 kg el 5 nov 2026)'
+      );
+    });
+
+    it('un aumento lleva el signo +', async () => {
+      await montar([rutina], progreso, historial, [
+        { id: 1, measuredOn: '2026-10-01', weightKg: 60 },
+        { id: 2, measuredOn: '2026-11-01', weightKg: 61.5 }
+      ]);
+
+      expect(el().querySelector('[data-testid="peso-cambio"]')?.textContent).toContain('+1.5 kg');
+    });
+
+    it('con un solo registro escribe el peso actual y explica por qué no hay gráfica', async () => {
+      await montar([rutina], progreso, historial, [{ id: 1, measuredOn: '2026-11-05', weightKg: 64.2 }]);
+
+      expect(el().textContent).toContain('Peso actual, registrado el 5 nov 2026');
+      expect(el().querySelector('[data-testid="peso-cambio"]')).toBeNull();
+      expect(el().querySelector('svg.grafica')).toBeNull();
+      expect(el().textContent).toContain('Con dos registros o más se dibuja tu evolución');
+    });
+
+    it('si el periodo elegido deja menos de dos registros, sugiere ampliarlo', async () => {
+      await montar([rutina], progreso, historial, [
+        { id: 1, measuredOn: '2026-05-01', weightKg: 70 },
+        { id: 2, measuredOn: '2026-11-05', weightKg: 64 }
+      ]);
+
+      expect(el().querySelector('svg.grafica')).toBeNull();
+      expect(el().textContent).toContain('Hay menos de dos registros en este periodo');
+    });
+
+    it('marcasDePeso elige pasos redondos que cubren los valores', () => {
+      expect(marcasDePeso(64.2, 66.1)).toEqual([64, 65, 66, 67]);
+      expect(marcasDePeso(70, 70)).toEqual([70, 70.5]);
+      expect(marcasDePeso(60, 90)).toEqual([60, 70, 80, 90]);
+      expect(marcasDePeso(58.2, 59.1)).toEqual([58, 58.5, 59, 59.5]);
+    });
+
+    it('fechaCorta no depende del idioma del navegador', () => {
+      expect(fechaCorta('2026-11-05')).toBe('5 nov 2026');
+      expect(fechaCorta('2026-01-31')).toBe('31 ene 2026');
+    });
+  });
+
+  it('explica en una línea qué cuenta la racha y en qué se diferencia del calendario de entradas', async () => {
+    await montar();
+    const texto = el().querySelector('[data-testid="explicacion-racha"]')?.textContent?.replace(/\s+/g, ' ');
+    expect(texto).toContain('La racha cuenta los días seguidos en los que guardaste un entrenamiento');
+    expect(texto).toContain('días en que registraste tu entrada');
+  });
+
+  it('el registro manual queda plegado como «¿Entrenaste sin la app?» y no hay un segundo «Registrar un entrenamiento»', async () => {
+    await montar();
+    const plegable = el().querySelector<HTMLDetailsElement>('[data-testid="sin-la-app"]')!;
+    expect(plegable.open).toBe(false);
+    expect(plegable.querySelector('summary')?.textContent?.trim()).toBe('¿Entrenaste sin la app?');
+    expect(el().textContent).not.toContain('Registrar un entrenamiento');
+    expect(plegable.querySelector('form')).not.toBeNull();
   });
 
   it('el rango de 3 meses deja fuera los registros más viejos', async () => {

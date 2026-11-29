@@ -4,9 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AsistenciaService, Ingreso } from '../core/asistencia.service';
 import { EntrenamientosService, Progreso, RegistroPeso, ResumenEntrenamiento } from '../core/entrenamientos.service';
-import { Membresia, MembresiasService } from '../core/membresias.service';
+import { ETIQUETA_ESTADO, Membresia, MembresiasService } from '../core/membresias.service';
 import { Reserva, ReservasService } from '../core/reservas.service';
-import { ETIQUETA_CATEGORIA, ETIQUETA_NIVEL, Rutina, RutinasService } from '../core/rutinas.service';
+import { ETIQUETA_CATEGORIA, ETIQUETA_NIVEL, ResumenRutina, RutinasService } from '../core/rutinas.service';
 import { Sede, SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
 
@@ -23,9 +23,14 @@ interface DiaSemana {
   etiqueta: string;
 }
 
+/** Qué le toca hacer al Cliente hoy; de esto sale la única acción principal de la tarjeta «Hoy». */
+type EstadoHoy = 'cargando' | 'sin-membresia' | 'sin-entrada' | 'dentro' | 'entreno';
+
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const LETRAS_SEMANA = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const ZONA = 'America/Bogota';
+/** Con esta cantidad de días o menos, la membresía vigente se marca «Por vencer». */
+export const DIAS_POR_VENCER = 7;
 
 function aMs(fecha: string): number {
   const [a, m, d] = fecha.split('-').map(Number);
@@ -38,9 +43,9 @@ function diaDe(iso: string): string {
 }
 
 /**
- * Inicio del Cliente (mockup 07): rutina activa, entrada y salida, racha, meta semanal por días, peso, membresía,
- * próximas clases y asistencia del mes. Solo reúne datos que ya entrega la API; si una consulta secundaria falla,
- * esa tarjeta se omite y el resto sigue funcionando.
+ * Inicio del Cliente (mockup 07): arriba la tarjeta «Hoy» con una sola acción principal; debajo, racha, meta
+ * semanal por días, peso, membresía, próximas clases y asistencia del mes. Solo reúne datos que ya entrega la API;
+ * si una consulta secundaria falla, esa tarjeta se omite y el resto sigue funcionando.
  */
 @Component({
   selector: 'app-inicio',
@@ -56,6 +61,43 @@ function diaDe(iso: string): string {
       display: grid;
       gap: var(--espacio-3);
       min-width: 0;
+    }
+    .hoy {
+      display: grid;
+      gap: var(--espacio-3);
+    }
+    .hoy h2,
+    .hoy p {
+      margin: 0;
+    }
+    .hoy-acciones {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--espacio-2);
+    }
+    .hoy-acciones a,
+    .hoy-acciones button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      text-decoration: none;
+    }
+    .hoy-campos {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--espacio-3);
+    }
+    .hoy-campos label {
+      display: grid;
+      gap: var(--espacio-1);
+      min-width: min(100%, 220px);
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    .hoy select {
+      min-height: 44px;
     }
     .semana {
       display: grid;
@@ -81,12 +123,12 @@ function diaDe(iso: string): string {
       background: var(--acento);
       border-color: var(--acento);
     }
-    .entrada {
-      display: grid;
-      gap: var(--espacio-2);
+    /* Los días que faltan se atenúan solo en el cuadro: el número conserva el contraste (≥ 4,5:1) y no se lee como «inactivo». */
+    .nf-calendario li.futuro {
+      opacity: 1;
     }
-    .entrada select {
-      min-height: 44px;
+    .nf-calendario li.futuro .nf-dia {
+      opacity: 0.45;
     }
     .dias-restantes {
       font-family: var(--fuente-titulo);
@@ -97,17 +139,6 @@ function diaDe(iso: string): string {
     .nf-proximas strong,
     .nf-proximas .nf-ayuda {
       display: block;
-    }
-    .lista-ejercicios {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      display: grid;
-      gap: var(--espacio-2);
-    }
-    .lista-ejercicios li {
-      display: grid;
-      gap: 2px;
     }
     @media (max-width: 1100px) {
       .inicio-rejilla {
@@ -122,7 +153,6 @@ function diaDe(iso: string): string {
           <p class="nf-fecha">{{ fechaLarga() }}</p>
           <h1>Hola, {{ nombre() }}</h1>
         </div>
-        <a class="nf-boton" routerLink="/clases-reservas">Reservar clase</a>
       </div>
 
       @if (error()) {
@@ -134,15 +164,61 @@ function diaDe(iso: string): string {
         <p class="nf-ayuda" role="status">Cargando tu información…</p>
       }
 
-      <div class="inicio-rejilla">
-        <div class="inicio-columna">
-          <section class="nf-tarjeta" aria-labelledby="t-rutina">
-            <p class="nf-eyebrow">Tu rutina activa</p>
-            @if (rutina(); as r) {
-              <div class="nf-cabecera">
-                <h2 id="t-rutina">{{ r.name }}</h2>
-                <a class="nf-boton" [routerLink]="['/rutinas', r.id, 'entrenar']">Empezar entrenamiento</a>
+      <section class="nf-tarjeta hoy" aria-labelledby="t-hoy" data-testid="hoy">
+        <p class="nf-eyebrow">Hoy</p>
+        @switch (estadoHoy()) {
+          @case ('cargando') {
+            <h2 id="t-hoy">Preparando tu día…</h2>
+          }
+          @case ('sin-membresia') {
+            <h2 id="t-hoy">{{ titulosinMembresia() }}</h2>
+            <p class="nf-ayuda">{{ detalleSinMembresia() }}</p>
+          }
+          @case ('sin-entrada') {
+            <h2 id="t-hoy">Registra tu entrada</h2>
+            <p class="nf-ayuda">Cuando llegues al gimnasio, registra tu entrada: suma a tu asistencia del mes.</p>
+            @if (sedes().length > 1) {
+              <div class="hoy-campos">
+                <label>
+                  Sede
+                  <select class="nf-entrada" name="sede" [(ngModel)]="sedeId">
+                    @for (s of sedes(); track s.id) {
+                      <option [ngValue]="s.id">{{ s.name }}</option>
+                    }
+                  </select>
+                </label>
               </div>
+            }
+            <div class="hoy-acciones">
+              <button type="button" class="nf-boton" [disabled]="enviando() || sedeId === null" (click)="registrarEntrada()">
+                Registrar mi entrada
+              </button>
+            </div>
+          }
+          @case ('dentro') {
+            <h2 id="t-hoy">Estás en {{ abierta()?.branchName }}</h2>
+            <p class="nf-ayuda">
+              <span class="nf-insignia exito">Dentro</span>
+              Entraste a las {{ hora(abierta()!.checkInAt) }}.
+              @if (rutinaElegida()) {
+                Empieza tu rutina cuando quieras.
+              } @else {
+                Aún no tienes una rutina activa: tu entrenador te la asignará.
+              }
+            </p>
+            @if (rutinas().length > 1) {
+              <div class="hoy-campos">
+                <label>
+                  Rutina de hoy
+                  <select class="nf-entrada" name="rutina" [ngModel]="rutinaElegida()?.id" (ngModelChange)="rutinaId.set($event)">
+                    @for (r of rutinas(); track r.id) {
+                      <option [ngValue]="r.id">{{ r.name }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+            }
+            @if (rutinaElegida(); as r) {
               <p class="nf-chips">
                 @if (r.estimatedMinutes) {
                   <span class="nf-chip">≈ {{ r.estimatedMinutes }} min</span>
@@ -150,41 +226,75 @@ function diaDe(iso: string): string {
                 @if (r.estimatedKcal) {
                   <span class="nf-chip">≈ {{ r.estimatedKcal }} kcal</span>
                 }
-                <span class="nf-chip">{{ r.exercises.length }} {{ r.exercises.length === 1 ? 'ejercicio' : 'ejercicios' }}</span>
+                <span class="nf-chip">{{ r.exerciseCount }} {{ r.exerciseCount === 1 ? 'ejercicio' : 'ejercicios' }}</span>
                 @if (categoriaNivel(r); as cn) {
                   <span class="nf-chip">{{ cn }}</span>
                 }
               </p>
               <p class="nf-ayuda">De {{ r.trainerName }}, tu entrenador</p>
-              <div class="nf-cabecera">
-                <h3>Ejercicios de tu rutina</h3>
-                <a routerLink="/rutinas">Ver rutinas</a>
-              </div>
-              <ul class="lista-ejercicios">
-                @for (e of r.exercises; track e.id) {
+            }
+            <div class="hoy-acciones">
+              @if (rutinaElegida(); as r) {
+                <a class="nf-boton" [routerLink]="['/rutinas', r.id, 'entrenar']">Empezar {{ r.name }}</a>
+              }
+              <button type="button" [class]="rutinaElegida() ? 'nf-boton-sec' : 'nf-boton'" [disabled]="enviando()" (click)="registrarSalida(abierta()!)">
+                Registrar salida
+              </button>
+            </div>
+          }
+          @case ('entreno') {
+            <h2 id="t-hoy">Entrenaste hoy: {{ ejerciciosHoy() }} {{ ejerciciosHoy() === 1 ? 'ejercicio' : 'ejercicios' }}</h2>
+            <p class="nf-ayuda">Ya cuenta para tu racha y para tu meta semanal.</p>
+            <div class="hoy-acciones">
+              <a class="nf-boton" routerLink="/progreso">Ver mi progreso</a>
+              @if (abierta(); as i) {
+                <button type="button" class="nf-boton-sec" [disabled]="enviando()" (click)="registrarSalida(i)">Registrar salida</button>
+              }
+            </div>
+          }
+        }
+        @if (errorEntrada(); as e) {
+          <p class="nf-error-campo" role="alert">{{ e }}</p>
+        }
+      </section>
+
+      <div class="inicio-rejilla">
+        <div class="inicio-columna">
+          <section class="nf-tarjeta" aria-labelledby="t-rutinas">
+            <div class="nf-cabecera">
+              <h2 id="t-rutinas">{{ rutinas().length === 1 ? 'Tu rutina activa' : 'Tus rutinas activas' }}</h2>
+              <a routerLink="/rutinas">Ver rutinas</a>
+            </div>
+            @if (rutinas().length === 0) {
+              <p class="nf-ayuda">
+                {{ cargando() ? 'Cargando rutinas…' : 'Aún no tienes una rutina activa. Cuando tu entrenador te asigne una, aparecerá aquí.' }}
+              </p>
+            } @else {
+              <ul class="nf-proximas">
+                @for (r of rutinas(); track r.id) {
                   <li>
-                    <strong>{{ e.exerciseName }}</strong>
-                    <span class="nf-ayuda">
-                      {{ e.series }} × {{ e.repetitions }} · descanso {{ e.restSeconds }} s
-                      @if (e.muscleGroup) {
-                        · {{ e.muscleGroup }}
-                      }
+                    <span>
+                      <strong>{{ r.name }}</strong>
+                      <span class="nf-ayuda">
+                        {{ r.exerciseCount }} {{ r.exerciseCount === 1 ? 'ejercicio' : 'ejercicios' }}
+                        @if (r.estimatedMinutes) {
+                          · ≈ {{ r.estimatedMinutes }} min
+                        }
+                        @if (r.estimatedKcal) {
+                          · ≈ {{ r.estimatedKcal }} kcal
+                        }
+                      </span>
                     </span>
                   </li>
                 }
               </ul>
-            } @else if (!cargando()) {
-              <h2 id="t-rutina">Aún no tienes una rutina activa</h2>
-              <p class="nf-ayuda">Cuando tu entrenador te asigne una, aparecerá aquí.</p>
-            } @else {
-              <h2 id="t-rutina">Cargando rutina…</h2>
             }
           </section>
 
           <section class="nf-tarjeta" aria-labelledby="t-clases">
             <div class="nf-cabecera">
               <h2 id="t-clases">Mis próximas clases</h2>
-              <a routerLink="/clases-reservas">Ver clases</a>
+              <a routerLink="/clases-reservas">Reservar una clase</a>
             </div>
             @if (proximas().length === 0) {
               <p class="nf-ayuda">No tienes clases reservadas. Reserva un cupo en Clases y reservas.</p>
@@ -215,6 +325,7 @@ function diaDe(iso: string): string {
                   {{ diasAsistidos() }} {{ diasAsistidos() === 1 ? 'día' : 'días' }} con entrada registrada
                 </span>
               </div>
+              <p class="nf-ayuda">Cada día marcado es un día en que registraste tu entrada. No es lo mismo que la racha.</p>
               <ol class="nf-calendario">
                 @for (d of calendario(); track d.numero) {
                   <li [class.hecho]="d.asistio" [class.futuro]="d.futuro" [attr.aria-label]="d.etiqueta">
@@ -228,41 +339,11 @@ function diaDe(iso: string): string {
         </div>
 
         <div class="inicio-columna">
-          <section class="nf-tarjeta entrada" aria-labelledby="t-entrada">
-            <h2 id="t-entrada">Mi entrada</h2>
-            @if (abierta(); as i) {
-              <p><span class="nf-insignia exito">Dentro</span></p>
-              <p>
-                Entraste a las {{ hora(i.checkInAt) }}
-                <span class="nf-ayuda">{{ i.branchName }}</span>
-              </p>
-              <button type="button" class="nf-boton-sec" [disabled]="enviando()" (click)="registrarSalida(i)">Registrar salida</button>
-            } @else {
-              <p class="nf-ayuda">¿Llegaste al gimnasio? Registra tu entrada y suma a tu asistencia.</p>
-              @if (sedes().length > 1) {
-                <label class="nf-campo">
-                  <span>Sede</span>
-                  <select class="nf-entrada" name="sede" [(ngModel)]="sedeId">
-                    @for (s of sedes(); track s.id) {
-                      <option [ngValue]="s.id">{{ s.name }}</option>
-                    }
-                  </select>
-                </label>
-              }
-              <button type="button" class="nf-boton" [disabled]="enviando() || sedeId === null" (click)="registrarEntrada()">
-                Registrar mi entrada
-              </button>
-            }
-            @if (errorEntrada(); as e) {
-              <p class="nf-error-campo" role="alert">{{ e }}</p>
-            }
-          </section>
-
           @if (progreso(); as p) {
             <section class="nf-tarjeta" aria-labelledby="t-racha">
               <h2 id="t-racha">Racha</h2>
               <p class="nf-indicador-valor">{{ p.streak | number }} {{ p.streak === 1 ? 'día' : 'días' }}</p>
-              <p class="nf-ayuda">Días seguidos con entrenamiento</p>
+              <p class="nf-ayuda">Días seguidos en los que guardaste un entrenamiento. Ir al gimnasio sin entrenar en la app no la suma.</p>
             </section>
 
             <section class="nf-tarjeta" aria-labelledby="t-meta">
@@ -305,15 +386,25 @@ function diaDe(iso: string): string {
 
           <section class="nf-tarjeta" aria-labelledby="t-plan">
             <h2 id="t-plan">Mi membresía</h2>
-            @if (membresia(); as m) {
+            @if (membresiaMostrada(); as m) {
               <p>
                 <strong>{{ m.planName }}</strong>
-                <span class="nf-insignia exito">Activa</span>
+                <span [class]="'nf-insignia ' + claseInsignia()" data-testid="insignia-membresia">{{ etiquetaMembresia() }}</span>
               </p>
-              <p class="dias-restantes">{{ diasRestantes() }} <small>{{ diasRestantes() === 1 ? 'día' : 'días' }}</small></p>
-              <p class="nf-ayuda">Vence el {{ fechaCorta(m.endDate) }} · renueva en recepción</p>
-            } @else if (!cargando()) {
-              <p class="nf-ayuda">No tienes una membresía vigente. Consulta los planes en recepción.</p>
+              @if (m.effectiveStatus === 'current') {
+                <p class="dias-restantes">{{ diasRestantes() }} <small>{{ diasRestantes() === 1 ? 'día' : 'días' }}</small></p>
+                <p class="nf-ayuda">
+                  @if (porVencer()) {
+                    Está por vencer: vence el {{ fechaLargaCorta(m.endDate) }}. Renueva en recepción.
+                  } @else {
+                    Vence el {{ fechaLargaCorta(m.endDate) }} · renueva en recepción
+                  }
+                </p>
+              } @else {
+                <p class="nf-ayuda">{{ detalleSinMembresia() }}</p>
+              }
+            } @else if (membresiasEstado() === 'ok') {
+              <p class="nf-ayuda">Aún no tienes membresía. Consulta los planes en recepción.</p>
             }
           </section>
         </div>
@@ -323,7 +414,7 @@ function diaDe(iso: string): string {
 })
 export class InicioComponent implements OnInit {
   private readonly entrenamientos = inject(EntrenamientosService);
-  private readonly rutinas = inject(RutinasService);
+  private readonly rutinasApi = inject(RutinasService);
   private readonly reservas = inject(ReservasService);
   private readonly membresias = inject(MembresiasService);
   private readonly asistencia = inject(AsistenciaService);
@@ -333,10 +424,15 @@ export class InicioComponent implements OnInit {
   protected readonly progreso = signal<Progreso | null>(null);
   protected readonly pesos = signal<RegistroPeso[]>([]);
   protected readonly historial = signal<ResumenEntrenamiento[]>([]);
-  protected readonly rutina = signal<Rutina | null>(null);
+  protected readonly historialListo = signal(false);
+  /** Rutinas activas, la más reciente primero. */
+  protected readonly rutinas = signal<ResumenRutina[]>([]);
+  protected readonly rutinaId = signal<number | null>(null);
   protected readonly reservasConfirmadas = signal<Reserva[]>([]);
-  protected readonly membresia = signal<Membresia | null>(null);
+  protected readonly membresiasLista = signal<Membresia[]>([]);
+  protected readonly membresiasEstado = signal<'cargando' | 'ok' | 'error'>('cargando');
   protected readonly ingresos = signal<Ingreso[]>([]);
+  protected readonly ingresosListos = signal(false);
   protected readonly sedes = signal<Sede[]>([]);
   protected sedeId: number | null = null;
 
@@ -376,9 +472,91 @@ export class InicioComponent implements OnInit {
 
   protected readonly abierta = computed(() => this.ingresos().find((i) => i.checkOutAt === null && diaDe(i.checkInAt) === this.hoy()) ?? null);
 
+  /** La rutina elegida en el selector; por defecto la más reciente. */
+  protected readonly rutinaElegida = computed(() => {
+    const lista = this.rutinas();
+    return lista.find((r) => r.id === this.rutinaId()) ?? lista[0] ?? null;
+  });
+
+  /** Ejercicios que completó hoy (suma de sus entrenamientos de hoy); 0 si no entrenó. */
+  protected readonly ejerciciosHoy = computed(() =>
+    this.historial()
+      .filter((h) => h.performedOn === this.hoy())
+      .reduce((total, h) => total + h.completedCount, 0)
+  );
+  private readonly entrenoHoy = computed(() => this.historial().some((h) => h.performedOn === this.hoy()));
+
+  /** La membresía que importa: la vigente (la que vence más tarde); si no, la programada; si no, la más reciente. */
+  protected readonly membresiaMostrada = computed<Membresia | null>(() => {
+    const lista = this.membresiasLista();
+    const porFin = (a: Membresia, b: Membresia) => b.endDate.localeCompare(a.endDate);
+    return (
+      lista.filter((m) => m.effectiveStatus === 'current').sort(porFin)[0] ??
+      lista.filter((m) => m.effectiveStatus === 'scheduled').sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ??
+      [...lista].sort(porFin)[0] ??
+      null
+    );
+  });
+  private readonly vigente = computed(() => this.membresiaMostrada()?.effectiveStatus === 'current');
+
   protected readonly diasRestantes = computed(() => {
-    const m = this.membresia();
+    const m = this.membresiaMostrada();
     return m ? Math.max(0, Math.round((aMs(m.endDate) - aMs(this.hoy())) / 86_400_000)) : 0;
+  });
+  protected readonly porVencer = computed(() => this.vigente() && this.diasRestantes() <= DIAS_POR_VENCER);
+  protected readonly etiquetaMembresia = computed(() => {
+    const m = this.membresiaMostrada();
+    if (!m) return '';
+    return this.porVencer() ? 'Por vencer' : m.effectiveStatus === 'current' ? 'Activa' : ETIQUETA_ESTADO[m.effectiveStatus];
+  });
+  protected readonly claseInsignia = computed(() => {
+    const m = this.membresiaMostrada();
+    if (!m) return '';
+    if (this.porVencer()) return 'aviso';
+    return m.effectiveStatus === 'current' ? 'exito' : 'alerta';
+  });
+
+  /**
+   * Si falla /memberships no se bloquea la entrada (el servidor la valida igual); mientras carga, «cargando».
+   * Quien ya está dentro o ya entrenó hoy conserva su tarjeta aunque la membresía haya cambiado.
+   */
+  protected readonly estadoHoy = computed<EstadoHoy>(() => {
+    if (!this.progreso() || !this.historialListo() || !this.ingresosListos() || this.membresiasEstado() === 'cargando') {
+      return 'cargando';
+    }
+    if (this.entrenoHoy()) return 'entreno';
+    if (this.abierta()) return 'dentro';
+    if (this.membresiasEstado() === 'ok' && !this.vigente()) return 'sin-membresia';
+    return 'sin-entrada';
+  });
+
+  protected readonly titulosinMembresia = computed(() => {
+    const m = this.membresiaMostrada();
+    switch (m?.effectiveStatus) {
+      case 'expired':
+        return `Tu membresía venció el ${this.fechaLargaCorta(m.endDate)}`;
+      case 'suspended':
+        return 'Tu membresía está suspendida';
+      case 'cancelled':
+        return 'Tu membresía fue cancelada';
+      case 'scheduled':
+        return `Tu membresía empieza el ${this.fechaLargaCorta(m.startDate)}`;
+      default:
+        return 'Aún no tienes membresía';
+    }
+  });
+  protected readonly detalleSinMembresia = computed(() => {
+    switch (this.membresiaMostrada()?.effectiveStatus) {
+      case 'expired':
+        return 'Renueva en recepción para volver a registrar tu entrada y entrenar.';
+      case 'suspended':
+      case 'cancelled':
+        return 'Pregunta en recepción qué pasó y cómo reactivarla.';
+      case 'scheduled':
+        return 'Podrás registrar tu entrada desde ese día.';
+      default:
+        return 'Ve a recepción con tu documento para que te afilien a un plan; después podrás registrar tu entrada desde aquí.';
+    }
   });
 
   /** Lunes a domingo de la semana en curso, marcando los días con un entrenamiento registrado. */
@@ -418,6 +596,8 @@ export class InicioComponent implements OnInit {
   protected cargar() {
     this.cargando.set(true);
     this.error.set(false);
+    this.historialListo.set(false);
+    this.membresiasEstado.set('cargando');
     this.entrenamientos.progreso().subscribe({
       next: (p) => {
         this.progreso.set(p);
@@ -430,17 +610,24 @@ export class InicioComponent implements OnInit {
       }
     });
     this.entrenamientos.pesos().subscribe({ next: (p) => this.pesos.set(p), error: () => undefined });
-    this.entrenamientos.historial().subscribe({ next: (h) => this.historial.set(h), error: () => undefined });
+    this.entrenamientos.historial().subscribe({
+      next: (h) => {
+        this.historial.set(h);
+        this.historialListo.set(true);
+      },
+      // Sin historial no se sabe si ya entrenó hoy: la tarjeta sigue con lo demás.
+      error: () => this.historialListo.set(true)
+    });
     this.reservas.listar({ status: 'confirmed' }).subscribe({
       next: (r) => this.reservasConfirmadas.set(r),
       error: () => undefined
     });
     this.membresias.listar().subscribe({
       next: (lista) => {
-        const vigentes = lista.filter((m) => m.effectiveStatus === 'current');
-        this.membresia.set(vigentes.sort((a, b) => b.endDate.localeCompare(a.endDate))[0] ?? null);
+        this.membresiasLista.set(lista);
+        this.membresiasEstado.set('ok');
       },
-      error: () => undefined
+      error: () => this.membresiasEstado.set('error')
     });
     this.sedesApi.listar().subscribe({
       next: (lista) => {
@@ -450,20 +637,20 @@ export class InicioComponent implements OnInit {
       },
       error: () => undefined
     });
-    this.rutinas.listar({ active: true }).subscribe({
-      next: (lista) => {
-        if (lista.length === 0) return;
-        const ultima = [...lista].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-        this.rutinas.detalle(ultima.id).subscribe({ next: (r) => this.rutina.set(r), error: () => undefined });
-      },
+    this.rutinasApi.listar({ active: true }).subscribe({
+      next: (lista) => this.rutinas.set([...lista].sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
       error: () => undefined
     });
   }
 
   private cargarIngresos(hoy: string) {
+    this.ingresosListos.set(false);
     this.asistencia.listar({ from: `${hoy.slice(0, 8)}01`, to: hoy }).subscribe({
-      next: (lista) => this.ingresos.set(lista),
-      error: () => undefined
+      next: (lista) => {
+        this.ingresos.set(lista);
+        this.ingresosListos.set(true);
+      },
+      error: () => this.ingresosListos.set(true)
     });
   }
 
@@ -499,15 +686,17 @@ export class InicioComponent implements OnInit {
     });
   }
 
-  protected categoriaNivel(r: Rutina): string {
+  protected categoriaNivel(r: ResumenRutina): string {
     return [r.category ? ETIQUETA_CATEGORIA[r.category] : null, r.level ? ETIQUETA_NIVEL[r.level] : null]
       .filter(Boolean)
       .join(' · ');
   }
 
-  protected fechaCorta(fecha: string): string {
-    const [, m, d] = fecha.split('-').map(Number);
-    return `${d} ${MESES[m - 1].slice(0, 3)}`;
+  /** «20 de noviembre»; con el año si no es el actual. */
+  protected fechaLargaCorta(fecha: string): string {
+    const [a, m, d] = fecha.split('-').map(Number);
+    const anioActual = Number(this.hoy().split('-')[0]);
+    return `${d} de ${MESES[m - 1]}${a === anioActual ? '' : ' de ' + a}`;
   }
 
   protected diaCorto(iso: string): string {

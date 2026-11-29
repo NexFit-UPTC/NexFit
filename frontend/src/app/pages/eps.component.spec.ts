@@ -34,6 +34,11 @@ describe('EpsComponent', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
   });
 
+  it('NEX-159: explica para qué sirve el catálogo', async () => {
+    await montar();
+    expect(el().textContent).toContain('Las EPS que Recepción y el Cliente pueden elegir al registrar o afiliar');
+  });
+
   it('lista las EPS con su estado, incluidas las inactivas', async () => {
     await montar();
 

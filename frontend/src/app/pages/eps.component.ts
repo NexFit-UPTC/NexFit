@@ -16,6 +16,7 @@ import { errorDeApi } from '../core/establecimientos.service';
       <div class="nf-cabecera">
         <h1>Catálogo de EPS</h1>
       </div>
+      <p class="nf-ayuda">Las EPS que Recepción y el Cliente pueden elegir al registrar o afiliar.</p>
 
       <form class="nf-tarjeta nf-formulario" (ngSubmit)="crear()" novalidate>
         <h2>Agregar una EPS</h2>

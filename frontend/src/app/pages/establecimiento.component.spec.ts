@@ -129,10 +129,20 @@ describe('EstablecimientoComponent', () => {
     });
   });
 
-  it('lista vacía: lo dice y deja cerrar sesión', async () => {
+  it('lista vacía (cuenta sin gimnasio): va a «Aún no estás afiliado» sin dejar esta pantalla en el historial', async () => {
     await cargarLista([]);
-    expect(el().textContent).toContain('No tienes ningún establecimiento activo');
-    expect(el().textContent).toContain('Cerrar sesión');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/afiliacion', { replaceUrl: true });
+  });
+
+  it('con varios gimnasios se queda a elegir: no va a «Aún no estás afiliado»', async () => {
+    await cargarLista();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(el().querySelectorAll('button.opcion')).toHaveLength(2);
+  });
+
+  it('con un solo gimnasio en la lista tampoco lo manda a «Aún no estás afiliado»', async () => {
+    await cargarLista([lista[1]]);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('error al cargar: ofrece reintentar', async () => {
@@ -145,11 +155,6 @@ describe('EstablecimientoComponent', () => {
 
   describe('cambio de contraseña sin establecimiento (NEX-123)', () => {
     const enlace = () => el().querySelector<HTMLAnchorElement>('a[href="/cambiar-contrasena"]');
-
-    it('con la lista vacía (cuenta sin gimnasio) ofrece cambiar la contraseña', async () => {
-      await cargarLista([]);
-      expect(enlace()?.textContent).toContain('Cambiar contraseña');
-    });
 
     it('también está visible con establecimientos, mientras carga y si falla la carga', async () => {
       expect(enlace()).not.toBeNull(); // cargando

@@ -35,15 +35,15 @@ describe('inicioGuard y destinoPorRol', () => {
     expect(destino(['master'])).toBe('panel');
     expect(destino(['admin'])).toBe('panel');
     expect(destino(['client'])).toBe('inicio');
-    expect(destino(['client', 'trainer'])).toBe('mi-perfil');
-    expect(destino(['trainer'])).toBe('mi-perfil');
-    expect(destino(['staff'])).toBe('mi-perfil');
+    expect(destino(['client', 'trainer'])).toBe('mis-alumnos');
+    expect(destino(['trainer'])).toBe('mis-alumnos');
+    expect(destino(['staff'])).toBe('recepcion');
   });
 
   it('CA1/CA5: «/» y el detalle son públicos; el layout (/panel) exige sesión', () => {
     const publica = routes.find((r) => r.path === '' && r.pathMatch === 'full')!;
     const detalle = routes.find((r) => r.path === 'gimnasios/:id')!;
-    const layout = routes.find((r) => r.path === '' && r.children)!;
+    const layout = routes.find((r) => r.path === '' && r.children?.some((c) => c.path === 'panel'))!;
     expect(publica.data?.['public']).toBe(true);
     expect(detalle.data?.['public']).toBe(true);
     expect(layout.canActivate).toEqual([sessionGuard]);

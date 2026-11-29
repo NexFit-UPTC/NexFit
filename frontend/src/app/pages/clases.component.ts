@@ -297,9 +297,9 @@ function aInstante(local: string, finDeDia = false): string {
             <div class="barra-semana">
               <h2>Semana del {{ rangoSemana() }}</h2>
               <div class="navegar">
-                <button type="button" class="nf-boton-sec" aria-label="Semana anterior" (click)="moverSemana(-1)">‹</button>
-                <button type="button" class="nf-boton-sec" (click)="irAHoy()">Hoy</button>
-                <button type="button" class="nf-boton-sec" aria-label="Semana siguiente" (click)="moverSemana(1)">›</button>
+                <button type="button" class="nf-boton-sec" (click)="moverSemana(-1)"><span aria-hidden="true">‹ </span>Semana anterior</button>
+                <button type="button" class="nf-boton-sec" (click)="irAHoy()">Esta semana</button>
+                <button type="button" class="nf-boton-sec" (click)="moverSemana(1)">Semana siguiente<span aria-hidden="true"> ›</span></button>
                 <select
                   name="filtroSede"
                   aria-label="Sede"
@@ -454,7 +454,7 @@ function aInstante(local: string, finDeDia = false): string {
                             </button>
                           }
                           @if (esStaff()) {
-                            <button type="button" class="nf-boton-sec" (click)="abrirReservaStaff(c)">Reservar a un cliente</button>
+                            <button type="button" class="nf-boton-sec" (click)="abrirReservaStaff(c, $event)">Reservar a un cliente</button>
                           }
                           @if (esAdmin()) {
                             <button type="button" class="nf-boton-sec" (click)="editar(c, $event)">Editar</button>
@@ -588,12 +588,12 @@ function aInstante(local: string, finDeDia = false): string {
       </div>
 
       @if (reservaStaff(); as r) {
-        <form class="nf-tarjeta" (ngSubmit)="reservarParaCliente()" novalidate>
+        <form class="nf-tarjeta" (ngSubmit)="reservarParaCliente()" novalidate role="region" [attr.aria-label]="'Reservar ' + r.clase.name">
           <h2>Reservar «{{ r.clase.name }}»</h2>
           <div class="nf-rejilla">
             <label>
               Buscar cliente (nombre o documento)
-              <input name="busquedaCliente" [(ngModel)]="r.busqueda" (input)="buscarClientes(r.busqueda)" />
+              <input #campoReserva name="busquedaCliente" [(ngModel)]="r.busqueda" (input)="buscarClientes(r.busqueda)" />
             </label>
             <label>
               Cliente
@@ -610,7 +610,7 @@ function aInstante(local: string, finDeDia = false): string {
           }
           <div class="nf-acciones">
             <button type="submit" class="nf-boton" [disabled]="guardando()">Confirmar reserva</button>
-            <button type="button" class="nf-boton-sec" (click)="reservaStaff.set(null)">Volver</button>
+            <button type="button" class="nf-boton-sec" (click)="cerrarReserva()">Volver</button>
           </div>
         </form>
       }
@@ -627,6 +627,7 @@ export class ClasesComponent implements OnInit {
   private readonly sesion = inject(SessionService);
   private readonly injector = inject(Injector);
   private readonly panelRef = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly campoReserva = viewChild<ElementRef<HTMLInputElement>>('campoReserva');
 
   protected readonly esAdmin = computed(() => this.sesion.roles().includes('admin'));
   protected readonly esStaff = computed(() => this.sesion.roles().includes('staff'));
@@ -686,8 +687,8 @@ export class ClasesComponent implements OnInit {
     });
   });
   protected readonly rangoSemana = computed(() => {
-    const dias = this.diasSemana();
-    return rangoFechas(this.lunes(), dias[dias.length - 1].fecha);
+    // Siempre lunes a domingo: las columnas omiten el domingo sin clases, pero la semana (y «hoy») lo incluyen.
+    return rangoFechas(this.lunes(), sumarDias(this.lunes(), 6));
   });
   protected readonly franjas = computed(() =>
     [...new Set(this.semana().map((c) => horaMinutoEnZona(c.startsAt, this.zona())))].sort()
@@ -961,11 +962,28 @@ export class ClasesComponent implements OnInit {
     });
   }
 
-  protected abrirReservaStaff(clase: Clase) {
+  protected abrirReservaStaff(clase: Clase, evento?: Event) {
+    this.disparador = (evento?.currentTarget as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
     this.errorReserva.set(null);
     this.aviso.set(null);
     this.reservaStaff.set({ clase, busqueda: '', memberId: null });
     this.buscarClientes('');
+    // El formulario queda debajo de la tabla: se lleva a la vista y el foco al primer campo.
+    afterNextRender(
+      () => {
+        const campo = this.campoReserva()?.nativeElement;
+        campo?.scrollIntoView({ block: 'center' });
+        campo?.focus({ preventScroll: true });
+      },
+      { injector: this.injector }
+    );
+  }
+
+  protected cerrarReserva() {
+    this.reservaStaff.set(null);
+    const destino = this.disparador;
+    this.disparador = null;
+    if (destino?.isConnected) destino.focus();
   }
 
   protected buscarClientes(q: string) {

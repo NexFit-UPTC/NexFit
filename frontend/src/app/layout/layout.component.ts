@@ -69,8 +69,7 @@ export const GRUPOS: Grupo[] = [
       { ruta: '/mis-alumnos', titulo: 'Mis alumnos' },
       { ruta: '/rutinas', titulo: 'Rutinas' },
       { ruta: '/clases', titulo: 'Mis clases' },
-      { ruta: '/ejercicios', titulo: 'Ejercicios' },
-      { ruta: '/mi-perfil', titulo: 'Perfil' }
+      { ruta: '/ejercicios', titulo: 'Ejercicios' }
     ]
   },
   {
@@ -80,8 +79,7 @@ export const GRUPOS: Grupo[] = [
       { ruta: '/inicio', titulo: 'Inicio' },
       { ruta: '/rutinas', titulo: 'Rutinas' },
       { ruta: '/clases-reservas', titulo: 'Clases y reservas' },
-      { ruta: '/progreso', titulo: 'Mi progreso' },
-      { ruta: '/mi-perfil', titulo: 'Perfil' }
+      { ruta: '/progreso', titulo: 'Mi progreso' }
     ]
   }
 ];
@@ -90,7 +88,11 @@ export interface GrupoVisible {
   titulo: string;
   opciones: Opcion[];
   esConfiguracion: boolean;
+  /** Grupo fijo con «Mi perfil»: va al final del menú de todos los roles y nunca lleva rótulo. */
+  esCuenta?: boolean;
 }
+
+export const MI_PERFIL: Opcion = { ruta: '/mi-perfil', titulo: 'Mi perfil' };
 
 /** Arma el menú de una persona con uno o varios roles: un grupo por rol, sin repetir rutas. */
 export function menuParaRoles(roles: string[]): GrupoVisible[] {
@@ -108,7 +110,57 @@ export function menuParaRoles(roles: string[]): GrupoVisible[] {
     const conf = sinRepetir(g.configuracion ?? []);
     if (conf.length) salida.push({ titulo: 'Configuración', opciones: conf, esConfiguracion: true });
   }
+  if (salida.length) salida.push({ titulo: 'Cuenta', opciones: [MI_PERFIL], esConfiguracion: false, esCuenta: true });
   return salida;
+}
+
+/** Íconos del menú: trazos SVG en línea (24×24), sin librería. */
+const ICONOS: Record<string, string[]> = {
+  '/panel': ['M3 3h7v9H3z', 'M14 3h7v5h-7z', 'M14 12h7v9h-7z', 'M3 16h7v5H3z'],
+  '/mi-perfil': ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
+  '/inicio': ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
+  '/afiliacion': ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
+  '/afiliacion/perfil': ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
+  '/rutinas': ['M9 3h6v4H9z', 'M7 5H5v16h14V5h-2', 'M9 12h6', 'M9 16h6'],
+  '/clases': ['M3 5h18v16H3z', 'M3 10h18', 'M8 3v4', 'M16 3v4'],
+  '/clases-reservas': ['M3 5h18v16H3z', 'M3 10h18', 'M8 3v4', 'M16 3v4'],
+  '/progreso': ['M3 17l6-6 4 4 8-8', 'M15 7h6v6'],
+  '/mis-alumnos': ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M22 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
+  '/personal': ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M22 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
+  '/clientes': ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M22 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
+  '/ejercicios': ['M6 7v10', 'M18 7v10', 'M3 10v4', 'M21 10v4', 'M6 12h12'],
+  '/recepcion': ['M15 3h4v18h-4', 'M10 17l5-5-5-5', 'M15 12H3'],
+  '/membresias': ['M2 5h20v14H2z', 'M2 10h20'],
+  '/equipos': ['M3 7V3h4', 'M17 3h4v4', 'M21 17v4h-4', 'M7 21H3v-4', 'M7 12h10'],
+  '/planes': ['M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z', 'M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'],
+  '/establecimientos': ['M4 21V3h10v18', 'M14 9h6v12', 'M8 7h2', 'M8 11h2', 'M8 15h2', 'M2 21h20'],
+  '/eps': ['M12 21s-8-5.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 11-8 11z'],
+  '/auditoria': ['M6 3h9l4 4v14H6z', 'M14 3v5h5', 'M9 13h6', 'M9 17h6'],
+  '/apariencia': ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M12 2v2', 'M12 20v2', 'M2 12h2', 'M20 12h2', 'M5 5l1.5 1.5', 'M17.5 17.5L19 19', 'M19 5l-1.5 1.5', 'M6.5 17.5L5 19']
+};
+const ICONO_SALIR = ['M9 3H5v18h4', 'M16 17l5-5-5-5', 'M21 12H9'];
+const CLAVE_MENU = 'nexfit.menu-contraido';
+
+function leerContraido(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(CLAVE_MENU) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Cliente que aún no pertenece a ningún gimnasio (NEX-155): el API solo le deja ver su cuenta. */
+export function menuSinGimnasio(): GrupoVisible[] {
+  return [
+    {
+      titulo: 'Cliente',
+      opciones: [
+        { ruta: '/afiliacion', titulo: 'Inicio' },
+        { ruta: '/afiliacion/perfil', titulo: 'Mi perfil' }
+      ],
+      esConfiguracion: false
+    }
+  ];
 }
 
 const ETIQUETAS_ROL: Record<string, string> = {
@@ -123,22 +175,45 @@ const ETIQUETAS_ROL: Record<string, string> = {
   selector: 'app-layout',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, FormsModule, MarcaComponent],
   templateUrl: './layout.component.html',
-  styleUrl: './layout.component.css'
+  styleUrl: './layout.component.css',
+  host: { '[class.contraido]': 'contraido()' }
 })
 export class LayoutComponent {
   private readonly auth = inject(AuthService);
   private readonly sedesApi = inject(SedesService);
   protected readonly sesion = inject(SessionService);
 
-  protected readonly grupos = computed(() => menuParaRoles(this.sesion.roles()));
+  /** Sin gimnasio activo la sesión no trae roles: el menú es el del Cliente sin afiliación. */
+  private readonly sinGimnasio = computed(() => this.sesion.estado() === 'sin-establecimiento' && this.sesion.roles().length === 0);
+  protected readonly grupos = computed(() => (this.sinGimnasio() ? menuSinGimnasio() : menuParaRoles(this.sesion.roles())));
   /** Con más de un rol cada grupo lleva su rótulo; con uno solo la lista sale plana, como el mockup. */
-  protected readonly conRotulos = computed(() => this.grupos().filter((g) => !g.esConfiguracion).length > 1);
+  protected readonly conRotulos = computed(() => this.grupos().filter((g) => !g.esConfiguracion && !g.esCuenta).length > 1);
+
+  /** Menú lateral contraído a íconos; el estado se recuerda en el navegador. */
+  protected readonly contraido = signal(leerContraido());
+  protected readonly iconoSalir = ICONO_SALIR;
+
+  protected icono(ruta: string): string[] {
+    return ICONOS[ruta] ?? ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'];
+  }
+
+  protected alternarMenu(): void {
+    const valor = !this.contraido();
+    this.contraido.set(valor);
+    try {
+      localStorage.setItem(CLAVE_MENU, valor ? '1' : '0');
+    } catch {
+      // Sin almacenamiento: el estado vale solo para esta visita.
+    }
+  }
 
   protected readonly etiquetaRol = computed(() =>
-    this.sesion
-      .roles()
-      .map((r) => ETIQUETAS_ROL[r] ?? r)
-      .join(' · ')
+    this.sinGimnasio()
+      ? 'Cliente · sin gimnasio'
+      : this.sesion
+          .roles()
+          .map((r) => ETIQUETAS_ROL[r] ?? r)
+          .join(' · ')
   );
   protected readonly iniciales = computed(() => {
     const u = this.sesion.usuario();
