@@ -80,6 +80,8 @@ Con *squash merge*, el commit que queda en `develop` toma el título del Pull Re
 
 Todo cambio entra por PR contra `develop`, con la plantilla: issue que cierra, ¿toca migraciones?, ¿cambia la API?, pruebas. Para mezclar basta el CI en verde: no se exige aprobación de otra persona (decisión del equipo del 17/10/2026, por tiempo). El CI y el integrador son el control. El PR es donde se detectan conflictos de migraciones y cambios de API antes de romperle el trabajo a otro.
 
+**Ningún PR sin issue vinculada.** Todo PR nombra su issue `NEX-xx` en la descripción: `Closes NEX-xx` si la cierra, `Refs NEX-xx` si solo la toca (por ejemplo, un PR que reaplica trabajo ya en Done). Si el trabajo no tiene issue, se crea antes en Linear, aunque sea de tamaño S, y después se abre el PR. El check `pr-issue` lo verifica en cada PR hacia `develop`: busca `NEX-xx` en el título, la descripción o el nombre de la rama, y falla si no lo encuentra. Los PR hacia `main` (el release y los reverts) no lo necesitan.
+
 ## Flujo de una issue (atado a Linear)
 
 1. En Linear: asígnatela y pásala a **In Progress**.
@@ -139,4 +141,5 @@ Todo endpoint de `com.nexfit` declara su regla; sin regla responde `403 ACCESS_R
 - `ci.yml` corre en cada PR: `backend` (compila y ejecuta las pruebas con Testcontainers sobre PostgreSQL 18, lo que incluye correr las migraciones Flyway desde cero) y `frontend` (lint con `npm run lint` y build de Angular). Ambos jobs deben pasar para poder mezclar; el resultado se ve en la sección de checks del PR.
 - Despliegue: `main` → Azure Container Apps (API, `backend/Dockerfile`) + Vercel (frontend), con la BD en Neon (detalle en [despliegue.md](arquitectura/despliegue.md)). URL pública: https://nexfit-vert.vercel.app.
 - **Protección de `develop` (activa):** un ruleset exige los checks `backend` y `frontend` en verde, PR obligatorio sin aprobaciones y prohíbe borrar la rama o reescribir su historial. Un PR con lint o pruebas fallidas no se puede mezclar.
+- `pr-issue.yml` corre en cada PR hacia `develop` y falla si no referencia una issue `NEX-xx` (NEX-136). Para que bloquee la fusión, el dueño del repositorio debe agregar el check `issue-vinculada` a los checks requeridos del ruleset de `develop`.
 - Respaldo diario: `backup.yml` (TT-10). `ci.yml` corre las pruebas del frontend (`npm test`) y mide la cobertura de backend (JaCoCo) y de frontend (Vitest); el porcentaje aparece en el resumen de cada ejecución (NEX-134).
