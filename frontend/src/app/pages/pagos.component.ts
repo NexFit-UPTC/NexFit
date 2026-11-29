@@ -37,7 +37,7 @@ const TAMANO = 20;
     <section class="nf-pagina">
       <div class="nf-cabecera">
         @if (embebido()) {
-          <h2>Mis pagos</h2>
+          <h2>{{ esCliente() ? 'Mis pagos' : 'Pagos' }}</h2>
         } @else {
           <h1>{{ esCliente() ? 'Mis pagos' : 'Pagos' }}</h1>
         }

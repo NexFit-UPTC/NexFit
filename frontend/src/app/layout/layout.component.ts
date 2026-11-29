@@ -43,7 +43,8 @@ export const GRUPOS: Grupo[] = [
       { ruta: '/personal', titulo: 'Personal y roles' },
       { ruta: '/clases', titulo: 'Clases y horarios' },
       { ruta: '/equipos', titulo: 'Equipos' },
-      { ruta: '/planes', titulo: 'Planes y sedes' } // NEX-152/153: hoy son dos pantallas (/planes y /sedes)
+      { ruta: '/membresias', titulo: 'Membresías y pagos' },
+      { ruta: '/planes', titulo: 'Planes y sedes' } // una sola pantalla; /sedes redirige aquí (NEX-153)
     ],
     configuracion: [
       { ruta: '/auditoria', titulo: 'Auditoría' },

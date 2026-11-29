@@ -14,6 +14,7 @@ import {
 import { DatosPagoContratacion, MetodoPago } from '../core/pagos.service';
 import { Plan, PlanesService } from '../core/planes.service';
 import { SessionService } from '../core/session.service';
+import { PagosComponent } from './pagos.component';
 
 type Vista = EstadoEfectivo | 'todas' | 'por-vencer';
 type Accion = 'suspender' | 'reactivar' | 'cancelar';
@@ -45,15 +46,55 @@ const VISTAS: { valor: Vista; etiqueta: string }[] = [
  */
 @Component({
   selector: 'app-membresias',
-  imports: [FormsModule, CurrencyPipe, DatePipe],
+  imports: [FormsModule, CurrencyPipe, DatePipe, PagosComponent],
+  styles: `
+    .pestanas {
+      display: inline-flex;
+      gap: var(--espacio-1);
+      margin: 0;
+      padding: var(--espacio-1);
+      list-style: none;
+      background: color-mix(in srgb, var(--texto) 8%, var(--superficie));
+      border-radius: var(--radio);
+      justify-self: start;
+    }
+    .pestanas button {
+      min-height: 44px;
+      padding: 0 var(--espacio-3);
+      font: inherit;
+      font-weight: 600;
+      color: var(--texto);
+      background: transparent;
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .pestanas button[aria-pressed='true'] {
+      background: var(--superficie);
+      box-shadow: 0 1px 3px rgba(18, 21, 26, 0.18);
+    }
+  `,
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
-        <h1>Membresías</h1>
-        @if (esStaff()) {
+        <h1>Membresías y pagos</h1>
+        @if (esStaff() && pestana() === 'membresias') {
           <button type="button" class="nf-boton" (click)="abrirContratacion()">Contratar membresía</button>
         }
       </div>
+
+      <ul class="pestanas" aria-label="Membresías y pagos">
+        <li>
+          <button type="button" class="pestana-membresias" [attr.aria-pressed]="pestana() === 'membresias'" (click)="pestana.set('membresias')">Membresías</button>
+        </li>
+        <li>
+          <button type="button" class="pestana-pagos" [attr.aria-pressed]="pestana() === 'pagos'" (click)="pestana.set('pagos')">Pagos</button>
+        </li>
+      </ul>
+
+      @if (pestana() === 'pagos') {
+        <app-pagos [embebido]="true" />
+      } @else {
 
       @if (contratacion(); as f) {
         <form class="nf-tarjeta" (ngSubmit)="contratar()" novalidate>
@@ -267,6 +308,7 @@ const VISTAS: { valor: Vista; etiqueta: string }[] = [
           </div>
         </form>
       }
+      }
     </section>
   `
 })
@@ -278,6 +320,7 @@ export class MembresiasComponent implements OnInit {
 
   protected readonly vistas = VISTAS;
   protected readonly esStaff = computed(() => this.sesion.roles().includes('staff'));
+  protected readonly pestana = signal<'membresias' | 'pagos'>('membresias');
   protected readonly vista = signal<Vista>('todas');
   protected readonly dias = signal(7);
   protected readonly lista = signal<Membresia[]>([]);
