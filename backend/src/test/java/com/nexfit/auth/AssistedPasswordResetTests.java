@@ -319,4 +319,35 @@ class AssistedPasswordResetTests {
         MvcResult r = mvc.perform(post("/auth/users/{userId}/password-reset", target).with(csrf())).andReturn();
         assertThat(r.getResponse().getStatus()).isEqualTo(401);
     }
+
+    @Test
+    void masterEncuentraPorCorreoYRestableceUnaCuentaSinGimnasio() throws Exception {
+        long master = newUser("lookup-master@nexfit.test", true);
+        long sinGimnasio = newUser("lookup-solo@nexfit.test", false);
+        Cookie cookie = loginOk("lookup-master@nexfit.test");
+
+        MvcResult found = mvc.perform(get("/auth/users/lookup").param("email", "Lookup-Solo@nexfit.test").cookie(cookie))
+            .andReturn();
+        assertThat(found.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(found)).contains("\"id\":" + sinGimnasio).contains("lookup-solo@nexfit.test");
+
+        assertThat(reset(cookie, sinGimnasio).getResponse().getStatus()).isEqualTo(200);
+        assertThat(master).isNotEqualTo(sinGimnasio);
+    }
+
+    @Test
+    void lookupSinCuentaOParaQuienNoEsMasterDa404() throws Exception {
+        newUser("lookup-master2@nexfit.test", true);
+        long admin = newUser("lookup-admin@nexfit.test", false);
+        newUser("lookup-otro@nexfit.test", false);
+        affiliate(admin, newOrg("Gym lookup"), "admin");
+
+        Cookie master = loginOk("lookup-master2@nexfit.test");
+        assertThat(mvc.perform(get("/auth/users/lookup").param("email", "nadie@nexfit.test").cookie(master))
+            .andReturn().getResponse().getStatus()).isEqualTo(404);
+
+        Cookie adminCookie = loginOk("lookup-admin@nexfit.test");
+        assertThat(mvc.perform(get("/auth/users/lookup").param("email", "lookup-otro@nexfit.test").cookie(adminCookie))
+            .andReturn().getResponse().getStatus()).isEqualTo(404);
+    }
 }

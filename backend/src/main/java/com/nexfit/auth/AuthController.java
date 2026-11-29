@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.nexfit.auth.AuthService.RegisterResult;
 import java.time.LocalDate;
@@ -386,6 +387,24 @@ class AuthController {
             case MASTER_REQUIRED -> ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("message", "Solo el Administrador Master puede restablecer esta cuenta"));
         };
+    }
+
+    /**
+     * Busca una cuenta por correo exacto para restablecerle la contraseña. Solo el Master: Administrador y Recepción
+     * reciben 404, igual que si no existiera.
+     */
+    @RequiresAccess(funcion = Funcion.CONTRASENAS, accion = Accion.RESTABLECER)
+    @GetMapping("/users/lookup")
+    ResponseEntity<Map<String, Object>> lookupUser(@RequestParam String email, HttpServletRequest request) {
+        Long actorId = userIdOf(request);
+        if (actorId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return auth.lookupByEmail(actorId, email)
+                .<ResponseEntity<Map<String, Object>>>map(u -> ResponseEntity.ok(Map.of("id", u.id(),
+                        "firstName", u.firstName(), "lastName", u.lastName(), "email", u.email())))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(Map.of("message", "No hay una cuenta con ese correo")));
     }
 
     private static ResponseEntity<Map<String, Object>> badRequest(String message) {

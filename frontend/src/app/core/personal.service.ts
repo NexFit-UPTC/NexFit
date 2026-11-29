@@ -89,6 +89,14 @@ export class PersonalService {
     return this.http.post<{ temporaryPassword: string }>(`/api/auth/users/${userId}/password-reset`, {});
   }
 
+  /** Solo Master: busca una cuenta por correo exacto (404 si no existe) para restablecerle la contraseña. */
+  buscarCuenta(email: string): Observable<{ id: number; firstName: string; lastName: string; email: string }> {
+    return this.http.get<{ id: number; firstName: string; lastName: string; email: string }>(
+      '/api/auth/users/lookup',
+      { params: new HttpParams().set('email', email) }
+    );
+  }
+
   activar(memberId: number): Observable<Personal> {
     return this.http.post<Personal>(`/api/staff/${memberId}/activate`, {});
   }

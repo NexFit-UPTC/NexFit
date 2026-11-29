@@ -14,6 +14,7 @@ Rutas bajo `/api/auth`. La sesión viaja en la cookie `NEXFIT_SESSION` (HttpOnly
 | `POST /api/auth/establishment` | Con sesión | Cuerpo `{organizationId}`. Elige o cambia el gimnasio activo de la sesión y devuelve `204`; `400 {message}` si no puede operar en él. |
 | `POST /api/auth/password` | Con sesión | Cuerpo `{currentPassword, newPassword}`. Cambia la contraseña propia y devuelve `204`. Cierra las demás sesiones de la persona y quita la marca de contraseña temporal. No exige gimnasio activo: una cuenta sin afiliación (p. ej. recién registrada) también puede cambiarla. |
 | `POST /api/auth/users/{userId}/password-reset` | Staff, Administrador, Master | Asigna una contraseña temporal a otra cuenta y la devuelve una sola vez: `200 {temporaryPassword}`. |
+| `GET /api/auth/users/lookup?email=` | Master | Busca una cuenta activa por correo exacto (sin distinguir mayúsculas; no devuelve a otros Master): `200 {id, firstName, lastName, email}`. Para restablecer la contraseña de quien se registró solo y no tiene gimnasio. Cualquier otro rol o un correo sin cuenta recibe `404`. |
 
 Reglas:
 - `401 {message: "Credenciales inválidas"}` es idéntico para un correo inexistente, una contraseña incorrecta, una cuenta inactiva o una cuenta bloqueada: no revela cuál fue. A los 5 intentos fallidos seguidos la cuenta se bloquea 15 minutos (el bloqueo también responde `401`); un acceso correcto reinicia el contador. Los fallos y el bloqueo quedan auditados.

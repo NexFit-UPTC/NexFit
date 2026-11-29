@@ -49,4 +49,14 @@ describe('PersonalService', () => {
     expect(clave).toBe('Temp-123-abc');
     http.verify();
   });
+
+  it('buscarCuenta hace GET a /auth/users/lookup con el correo como parámetro', () => {
+    let id = 0;
+    service.buscarCuenta('ana@correo.co').subscribe((c) => (id = c.id));
+    const req = http.expectOne((r) => r.method === 'GET' && r.url === '/api/auth/users/lookup');
+    expect(req.request.params.get('email')).toBe('ana@correo.co');
+    req.flush({ id: 7, firstName: 'Ana', lastName: 'Pérez', email: 'ana@correo.co' });
+    expect(id).toBe(7);
+    http.verify();
+  });
 });
