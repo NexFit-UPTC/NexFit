@@ -50,6 +50,8 @@ export interface MembresiaCliente {
 
 export interface DetalleCliente {
   memberId: number;
+  /** Cuenta de la persona; el API aún no lo devuelve: sin él no se ofrece «Dar contraseña temporal». */
+  userId?: number;
   documentType: TipoDocumento;
   documentNumber: string;
   firstName: string;

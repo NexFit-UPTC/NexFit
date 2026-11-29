@@ -61,14 +61,16 @@ describe('MembresiasComponent', () => {
     expect(filas[2].textContent).toContain('Viaje');
   });
 
-  it('NEX-159: una vencida no se renueva: ofrece contratar una nueva y explica la regla; Suspender y Cancelar siguen (el API las acepta)', async () => {
+  it('NEX-159 / G11: una vencida no se renueva: ofrece contratar una nueva y explica la regla; no ofrece Suspender ni Cancelar', async () => {
     montar(['staff']);
     await cargar([vigente, vencida]);
     const filas = el().querySelectorAll('tbody tr');
     expect(filas[1].textContent).not.toContain('Renovar');
     expect(filas[1].textContent).toContain('Contrata una nueva membresía');
     expect(filas[1].textContent).toContain('Solo se renueva una membresía vigente');
-    expect(filas[1].textContent).toContain('Suspender');
+    expect(filas[1].textContent).not.toContain('Suspender');
+    expect(filas[1].textContent).not.toContain('Cancelar');
+    expect(filas[0].textContent).toContain('Suspender');
     expect(filas[0].textContent).not.toContain('Solo se renueva');
     TestBed.resetTestingModule();
 
@@ -120,7 +122,17 @@ describe('MembresiasComponent', () => {
     montar(['admin']);
     await cargar([vigente]);
     boton('Cancelar')!.click();
+    http.expectOne((r) => r.url === '/api/bookings').flush([]);
     await estabilizar();
+    expect(el().textContent).toContain('Cancelar es definitivo');
+    expect(el().textContent).toContain('Motivo (obligatorio)');
+    // G12: sin motivo no se envía nada y se dice por qué.
+    el().querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await estabilizar();
+    expect(el().textContent).toContain('Escribe el motivo');
+    const motivo = el().querySelector<HTMLTextAreaElement>('textarea[name="motivo"]')!;
+    motivo.value = 'x';
+    motivo.dispatchEvent(new Event('input'));
     el().querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
     http
       .expectOne({ method: 'PATCH', url: '/api/memberships/1/cancel' })
@@ -133,6 +145,7 @@ describe('MembresiasComponent', () => {
     montar(['staff']);
     await cargar([vigente]);
     boton('Suspender')!.click();
+    http.expectOne((r) => r.url === '/api/bookings').flush([]);
     await estabilizar();
     const motivo = el().querySelector<HTMLTextAreaElement>('textarea[name="motivo"]')!;
     motivo.value = 'Viaje largo';
@@ -211,7 +224,7 @@ describe('MembresiasComponent', () => {
       .expectOne({ method: 'POST', url: '/api/memberships' })
       .flush({ code: 'MEMBERSHIP_OVERLAP', field: 'startDate', message: 'El cliente ya tiene una membresía que se solapa con ese período' }, { status: 409, statusText: 'Conflict' });
     await estabilizar();
-    expect(el().textContent).toContain('se solapa con ese período');
+    expect(el().textContent).toContain('Usa Renovar');
   });
 
   describe('pestañas «Membresías | Pagos» (NEX-153)', () => {

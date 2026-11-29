@@ -600,11 +600,14 @@ function aInstante(local: string, finDeDia = false): string {
               <select name="clienteReserva" [(ngModel)]="r.memberId">
                 <option [ngValue]="null">Selecciona…</option>
                 @for (c of clientes(); track c.memberId) {
-                  <option [ngValue]="c.memberId">{{ c.firstName }} {{ c.lastName }} · {{ c.documentNumber }}</option>
+                  <option [ngValue]="c.memberId" [disabled]="c.membershipStatus !== 'active'">
+                    {{ c.firstName }} {{ c.lastName }} · {{ c.documentNumber }}{{ c.membershipStatus !== 'active' ? ' · sin membresía vigente' : '' }}
+                  </option>
                 }
               </select>
             </label>
           </div>
+          <p class="nf-ayuda">Solo se puede reservar a clientes con membresía vigente; renueva la de quien no la tenga desde Clientes.</p>
           @if (errorReserva()) {
             <p class="nf-error-campo" role="alert">{{ errorReserva() }}</p>
           }
