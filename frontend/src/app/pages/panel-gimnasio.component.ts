@@ -151,12 +151,12 @@ interface BarraHora {
       width: 100%;
       max-width: 34px;
       min-height: 2px;
-      background: color-mix(in srgb, var(--texto) 22%, var(--superficie));
+      background: color-mix(in srgb, var(--texto) 50%, var(--superficie));
       border-radius: 8px 8px 4px 4px;
     }
     .barras .pico .barra {
       background: var(--acento);
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--texto) 35%, transparent);
+      box-shadow: inset 0 0 0 2px var(--texto);
     }
     .barras .cuenta,
     .barras .hora {
