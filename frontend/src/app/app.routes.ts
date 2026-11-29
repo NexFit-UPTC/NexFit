@@ -36,6 +36,7 @@ export const routes: Routes = [
       { path: 'sedes', loadComponent: () => import('./pages/sedes.component').then((m) => m.SedesComponent), canActivate: [adminGuard] },
       { path: 'personal', loadComponent: () => import('./pages/personal.component').then((m) => m.PersonalComponent), canActivate: [adminGuard] },
       { path: 'planes', loadComponent: () => import('./pages/planes.component').then((m) => m.PlanesComponent), canActivate: [adminGuard] },
+      { path: 'recepcion', loadComponent: () => import('./pages/recepcion.component').then((m) => m.RecepcionComponent), canActivate: [staffGuard] },
       { path: 'clientes', loadComponent: () => import('./pages/clientes.component').then((m) => m.ClientesComponent), canActivate: [staffGuard] },
       { path: 'membresias', loadComponent: () => import('./pages/membresias.component').then((m) => m.MembresiasComponent), canActivate: [gestionGuard] },
       { path: 'pagos', loadComponent: () => import('./pages/pagos.component').then((m) => m.PagosComponent) },
@@ -43,6 +44,10 @@ export const routes: Routes = [
       { path: 'equipos', loadComponent: () => import('./pages/equipos.component').then((m) => m.EquiposComponent), canActivate: [equiposGuard] },
       { path: 'alumnos', loadComponent: () => import('./pages/asignaciones.component').then((m) => m.AsignacionesComponent), canActivate: [asignacionesGuard] },
       { path: 'mis-alumnos', loadComponent: () => import('./pages/mis-alumnos.component').then((m) => m.MisAlumnosComponent), canActivate: [entrenadorGuard] },
+      { path: 'mis-alumnos/:id', loadComponent: () => import('./pages/ficha-alumno.component').then((m) => m.FichaAlumnoComponent), canActivate: [entrenadorGuard] },
+      // «nueva» se declara antes que «:id/editar» para que nunca se lea como un id.
+      { path: 'rutinas/nueva', loadComponent: () => import('./pages/rutina-editor.component').then((m) => m.RutinaEditorComponent), canActivate: [entrenadorGuard] },
+      { path: 'rutinas/:id/editar', loadComponent: () => import('./pages/rutina-editor.component').then((m) => m.RutinaEditorComponent), canActivate: [entrenadorGuard] },
       { path: 'rutinas', loadComponent: () => import('./pages/rutinas.component').then((m) => m.RutinasComponent), canActivate: [rutinasGuard] },
       { path: 'inicio', loadComponent: () => import('./pages/inicio.component').then((m) => m.InicioComponent), canActivate: [clienteGuard] },
       { path: 'progreso', loadComponent: () => import('./pages/progreso.component').then((m) => m.ProgresoComponent), canActivate: [clienteGuard] },
