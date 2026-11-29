@@ -84,6 +84,11 @@ export class PersonalService {
     return this.http.patch<Personal>(`/api/staff/${memberId}`, cambios);
   }
 
+  /** Asigna una contraseña temporal a la cuenta y la devuelve una sola vez; cierra las sesiones de esa cuenta. */
+  restablecerContrasena(userId: number): Observable<{ temporaryPassword: string }> {
+    return this.http.post<{ temporaryPassword: string }>(`/api/auth/users/${userId}/password-reset`, {});
+  }
+
   activar(memberId: number): Observable<Personal> {
     return this.http.post<Personal>(`/api/staff/${memberId}/activate`, {});
   }

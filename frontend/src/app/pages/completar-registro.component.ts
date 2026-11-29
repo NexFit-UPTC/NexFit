@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AuthSplitComponent } from './auth-split.component';
 import { AuthService, RegistroGooglePendiente } from '../core/auth.service';
 import { EstadoSesion, SessionService } from '../core/session.service';
 import { TIPOS_DOCUMENTO } from './registro.component';
@@ -26,7 +27,7 @@ type Fase = 'cargando' | 'formulario' | 'vencido' | 'error';
  */
 @Component({
   selector: 'app-completar-registro',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, AuthSplitComponent],
   templateUrl: './completar-registro.component.html',
   styleUrl: './completar-registro.component.css'
 })

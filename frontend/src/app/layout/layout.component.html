@@ -1,8 +1,5 @@
 <aside class="lateral">
-  <div class="marca">
-    <span class="logo" aria-hidden="true">N</span>
-    <strong class="nombre-marca">NexFit</strong>
-  </div>
+  <app-marca class="marca" [tamano]="36" [sobreOscuro]="true" />
   <p class="rol">{{ etiquetaRol() }}</p>
   @if (sesion.establecimiento(); as est) {
     @if (establecimientos().length > 1) {
@@ -18,22 +15,33 @@
     } @else {
       <p class="gimnasio">{{ est.name }}</p>
     }
+    @if (sede(); as s) {
+      <p class="sede">{{ s }}</p>
+    }
   }
   <nav aria-label="Secciones">
-    @for (s of secciones(); track s.ruta) {
-      <a [routerLink]="s.ruta" routerLinkActive="activa">{{ s.titulo }}</a>
+    @for (g of grupos(); track g.titulo) {
+      <div class="grupo" role="group" [attr.aria-label]="g.titulo">
+        @if (g.esConfiguracion || conRotulos()) {
+          <p class="grupo-titulo" aria-hidden="true">{{ g.titulo }}</p>
+        }
+        @for (o of g.opciones; track o.ruta) {
+          <a [routerLink]="o.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page">{{ o.titulo }}</a>
+        }
+      </div>
     }
   </nav>
   <div class="usuario">
     @if (sesion.usuario(); as u) {
-      <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
-      <span class="datos">
-        <span class="nombre">{{ u.firstName }} {{ u.lastName }}</span>
-        <button type="button" class="salir" (click)="cerrarSesion()">Cerrar sesión</button>
-      </span>
-    } @else {
-      <button type="button" class="salir" (click)="cerrarSesion()">Cerrar sesión</button>
+      <a class="perfil-enlace" routerLink="/mi-perfil" aria-label="Mi perfil">
+        <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
+        <span class="datos">
+          <span class="nombre">{{ u.firstName }} {{ u.lastName }}</span>
+          <span class="rol-pie">{{ etiquetaRol() }}</span>
+        </span>
+      </a>
     }
+    <button type="button" class="salir" (click)="cerrarSesion()">Cerrar sesión</button>
   </div>
 </aside>
 <main>

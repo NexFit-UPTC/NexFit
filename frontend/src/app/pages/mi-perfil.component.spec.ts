@@ -62,7 +62,7 @@ describe('MiPerfilComponent', () => {
     fixture.detectChanges();
   }
 
-  it('el Cliente ve identidad, EPS, contactos y su membresía vigente', async () => {
+  it('el Cliente ve en Datos su identidad, EPS y contactos', async () => {
     montar(['client']);
     http.expectOne({ method: 'GET', url: '/api/me' }).flush({ identity, affiliation: afiliacion(['client']) });
     await estabilizar();
@@ -74,8 +74,41 @@ describe('MiPerfilComponent', () => {
     expect(texto).toContain('Gimnasio Central');
     expect(texto).toContain('Sanitas');
     expect(texto).toContain('Luis Pérez');
-    expect(texto).toContain('Mensual');
-    expect(texto).toContain('Vigente');
+    expect(el().querySelectorAll('[role="tab"]')).toHaveLength(4);
+    expect(el().querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Datos');
+    expect(texto).not.toContain('Mensual');
+  });
+
+  it('el Cliente ve su membresía y sus pagos en la pestaña Membresía y pagos', async () => {
+    montar(['client']);
+    http.expectOne({ method: 'GET', url: '/api/me' }).flush({ identity, affiliation: afiliacion(['client']) });
+    await estabilizar();
+    http.expectOne({ method: 'GET', url: '/api/memberships' }).flush([membresia]);
+    await estabilizar();
+    boton('Membresía y pagos')!.click();
+    await estabilizar();
+    http.expectOne((r) => r.url === '/api/payments').flush({ items: [], total: 0, completedTotal: 0, page: 0, size: 20 });
+    await estabilizar();
+    expect(el().textContent).toContain('Mensual');
+    expect(el().textContent).toContain('Vigente');
+    expect(el().textContent).toContain('Mis pagos');
+    expect(el().querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Membresía y pagos');
+  });
+
+  it('el Cliente cambia a Apariencia y a Contraseña sin salir del perfil', async () => {
+    montar(['client']);
+    http.expectOne({ method: 'GET', url: '/api/me' }).flush({ identity, affiliation: afiliacion(['client']) });
+    await estabilizar();
+    http.expectOne({ method: 'GET', url: '/api/memberships' }).flush([membresia]);
+    await estabilizar();
+    boton('Apariencia')!.click();
+    await estabilizar();
+    expect(el().textContent).toContain('Color de acento');
+    expect(el().querySelectorAll('h1')).toHaveLength(1);
+    boton('Contraseña')!.click();
+    await estabilizar();
+    expect(el().querySelector('#actual')).not.toBeNull();
+    expect(el().querySelectorAll('h1')).toHaveLength(1);
   });
 
   it('el personal no ve EPS ni membresías y no consulta /memberships', async () => {

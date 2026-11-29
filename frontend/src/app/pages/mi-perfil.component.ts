@@ -2,11 +2,20 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Eps, EpsService } from '../core/eps.service';
 import { ETIQUETA_ESTADO, Membresia, MembresiasService } from '../core/membresias.service';
 import { ContactoPerfil, PerfilCompleto, PerfilService } from '../core/perfil.service';
 import { SessionService } from '../core/session.service';
+import { AparienciaComponent } from './apariencia.component';
+import { CambiarContrasenaComponent } from './cambiar-contrasena.component';
+import { PagosComponent } from './pagos.component';
+
+type Pestana = 'datos' | 'membresia' | 'apariencia' | 'contrasena';
+
+function pestanaInicial(valor: string | null): Pestana {
+  return valor === 'membresia' || valor === 'apariencia' || valor === 'contrasena' ? valor : 'datos';
+}
 
 interface FormularioPerfil {
   phone: string;
@@ -21,12 +30,17 @@ interface FormularioPerfil {
  */
 @Component({
   selector: 'app-mi-perfil',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [FormsModule, DatePipe, RouterLink, AparienciaComponent, CambiarContrasenaComponent, PagosComponent],
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
-        <h1>Mi perfil</h1>
-        @if (perfil() && !formulario()) {
+        <div>
+          @if (esCliente() && sesion.usuario(); as u) {
+            <p class="nf-fecha">{{ u.firstName }} {{ u.lastName }} · Cliente</p>
+          }
+          <h1>{{ esCliente() ? 'Perfil' : 'Mi perfil' }}</h1>
+        </div>
+        @if (perfil() && !formulario() && enDatos()) {
           <button type="button" class="nf-boton" (click)="editar()">Editar mis datos</button>
         }
       </div>
@@ -38,8 +52,19 @@ interface FormularioPerfil {
         <p class="nf-ayuda" role="status">{{ aviso() }}</p>
       }
 
+      @if (esCliente()) {
+        <div class="nf-acciones" role="tablist" aria-label="Secciones del perfil">
+          @for (t of pestanas; track t.valor) {
+            <button type="button" role="tab" [id]="'tab-' + t.valor" [class]="pestana() === t.valor ? 'nf-boton' : 'nf-boton-sec'"
+                    [attr.aria-selected]="pestana() === t.valor" [attr.aria-controls]="'panel-perfil'"
+                    (click)="elegirPestana(t.valor)">{{ t.etiqueta }}</button>
+          }
+        </div>
+      }
+
       @if (perfil(); as p) {
-        <div class="nf-tarjeta">
+        @if (enDatos()) {
+        <div class="nf-tarjeta" id="panel-perfil" role="tabpanel">
           <h2>Identidad</h2>
           <dl class="nf-datos">
             <div><dt>Nombre</dt><dd>{{ p.identity.firstName }} {{ p.identity.lastName }}</dd></div>
@@ -125,8 +150,10 @@ interface FormularioPerfil {
           </form>
         }
 
-        @if (esCliente()) {
-          <div class="nf-tarjeta">
+        }
+
+        @if (esCliente() && pestana() === 'membresia') {
+          <div class="nf-tarjeta" id="panel-perfil" role="tabpanel">
             <h2>Mi membresía</h2>
             @if (membresias().length === 0) {
               <p class="nf-vacio">Aún no tienes membresías. Pídele al personal del gimnasio que contrate un plan.</p>
@@ -152,11 +179,24 @@ interface FormularioPerfil {
                 </tbody>
               </table>
             }
-            <p class="nf-ayuda"><a routerLink="/pagos">Ver mis pagos</a></p>
           </div>
+          <app-pagos [embebido]="true" />
         }
       } @else if (!error()) {
-        <p class="nf-ayuda">Cargando…</p>
+        <p class="nf-ayuda" role="status">Cargando tu perfil…</p>
+      }
+
+      @if (!esCliente()) {
+        <p class="nf-ayuda"><a routerLink="/apariencia">Apariencia</a> · <a routerLink="/cambiar-contrasena">Cambiar contraseña</a></p>
+      }
+      @if (esCliente() && pestana() === 'apariencia') {
+        <div id="panel-perfil" role="tabpanel"><app-apariencia [embebido]="true" /></div>
+      }
+      @if (esCliente() && pestana() === 'contrasena') {
+        <div class="nf-tarjeta" id="panel-perfil" role="tabpanel">
+          <h2>Cambiar contraseña</h2>
+          <app-cambiar-contrasena [embebido]="true" />
+        </div>
       }
     </section>
   `
@@ -165,8 +205,17 @@ export class MiPerfilComponent implements OnInit {
   private readonly api = inject(PerfilService);
   private readonly epsApi = inject(EpsService);
   private readonly membresiasApi = inject(MembresiasService);
-  private readonly sesion = inject(SessionService);
+  private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
+  protected readonly sesion = inject(SessionService);
 
+  protected readonly pestanas: { valor: Pestana; etiqueta: string }[] = [
+    { valor: 'datos', etiqueta: 'Datos' },
+    { valor: 'membresia', etiqueta: 'Membresía y pagos' },
+    { valor: 'apariencia', etiqueta: 'Apariencia' },
+    { valor: 'contrasena', etiqueta: 'Contraseña' }
+  ];
+  protected readonly pestana = signal<Pestana>(pestanaInicial(this.ruta.snapshot.queryParamMap.get('pestana')));
   protected readonly perfil = signal<PerfilCompleto | null>(null);
   protected readonly membresias = signal<Membresia[]>([]);
   protected readonly epsLista = signal<Eps[]>([]);
@@ -177,6 +226,8 @@ export class MiPerfilComponent implements OnInit {
   protected readonly guardando = signal(false);
 
   protected readonly esCliente = computed(() => this.sesion.roles().includes('client'));
+  /** Los demás roles ven siempre los datos; el Cliente, solo cuando la pestaña es Datos. */
+  protected readonly enDatos = computed(() => !this.esCliente() || this.pestana() === 'datos');
   protected readonly etiquetaRoles = computed(() => {
     const nombres: Record<string, string> = {
       master: 'Master',
@@ -190,6 +241,11 @@ export class MiPerfilComponent implements OnInit {
       .map((r) => nombres[r] ?? r)
       .join(', ');
   });
+
+  protected elegirPestana(p: Pestana) {
+    this.pestana.set(p);
+    void this.router.navigate([], { queryParams: { pestana: p === 'datos' ? null : p }, replaceUrl: true });
+  }
 
   ngOnInit() {
     this.cargar();

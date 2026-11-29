@@ -80,14 +80,30 @@ Con *squash merge*, el commit que queda en `develop` toma el título del Pull Re
 
 Todo cambio entra por PR contra `develop`, con la plantilla: issue que cierra, ¿toca migraciones?, ¿cambia la API?, pruebas. Para mezclar basta el CI en verde: no se exige aprobación de otra persona (decisión del equipo del 17/10/2026, por tiempo). El CI y el integrador son el control. El PR es donde se detectan conflictos de migraciones y cambios de API antes de romperle el trabajo a otro.
 
+**Ningún PR sin issue vinculada.** Todo PR nombra su issue `NEX-xx` en la descripción: `Closes NEX-xx` si la cierra, `Refs NEX-xx` si solo la toca (por ejemplo, un PR que reaplica trabajo ya en Done). Si el trabajo no tiene issue, se crea antes en Linear, aunque sea de tamaño S, y después se abre el PR. El check `pr-issue` lo verifica en cada PR hacia `develop`: busca `NEX-xx` en el título, la descripción o el nombre de la rama, y falla si no lo encuentra. Los PR hacia `main` (el release y los reverts) no lo necesitan.
+
 ## Flujo de una issue (atado a Linear)
 
 1. En Linear: asígnatela y pásala a **In Progress**.
 2. Crea la rama desde `develop` con el nombre que da Linear.
-3. Abre el PR hacia `develop` con `Closes NEX-xx` en la descripción: Linear la pasa a **In Review**.
-4. Con CI en verde, **Squash and merge**: Linear la pasa a **Done**.
+3. Antes de cada commit, revisa `git status` y agrega solo rutas concretas (`git add backend docs`, no `git add -A`): no deben entrar archivos generados (`frontend/coverage/`, `target/`, `node_modules/`).
+4. Abre el PR hacia `develop` con `Closes NEX-xx` en la descripción: Linear la pasa a **In Review**. Comprueba que la **base** diga `develop`.
+5. Con CI en verde, **Squash and merge**: Linear la pasa a **Done**.
 
-**Definition of Done:** criterios de aceptación verificados, pruebas automáticas de las reglas nuevas, **todo endpoint nuevo agregado a `cases()` de `AuthorizationMatrixTests`**, documentado en `docs/api/README.md` en el mismo PR, CI en verde y sin secretos en el código.
+## Definition of Done
+
+Una issue está **Done** solo si cumple las tres condiciones:
+
+1. **Fusionada en `develop`.** El PR tuvo base `develop` y se completó el *Squash and merge*. Un PR abierto, una rama o un parche sin fusionar no cuentan. Hacia `main` solo abre PR el integrador (el release `develop` → `main`) y los reverts que él apruebe.
+2. **CI en verde.** `backend` y `frontend` pasan en el PR y siguen en verde en `develop` después de fusionar.
+3. **Evidencia.** El PR enlaza la issue con `Closes NEX-xx` y la sección «Cómo se probó» dice qué se ejecutó y qué resultó (comando y resultado, o captura si es una pantalla).
+
+Además, según el cambio: criterios de aceptación verificados, pruebas automáticas de las reglas nuevas, **todo endpoint nuevo agregado a `cases()` de `AuthorizationMatrixTests`**, documentado en `docs/api/README.md` en el mismo PR, y sin secretos en el código.
+
+Cómo se hace cumplir:
+- Linear mueve la issue a **Done** al fusionar el PR con `Closes NEX-xx`. Nadie la pasa a **Done** a mano antes de que el PR esté fusionado; si pasa, vuelve a **In Progress** o **In Review**.
+- Si el CI falla en `develop` después de fusionar, la issue se reabre hasta que vuelva a estar en verde.
+- Cada semana, antes del release a `main`, el integrador revisa que toda issue en **Done** tenga su PR fusionado en `develop`.
 
 ## Autorización de endpoints (NEX-25)
 
@@ -125,4 +141,5 @@ Todo endpoint de `com.nexfit` declara su regla; sin regla responde `403 ACCESS_R
 - `ci.yml` corre en cada PR: `backend` (compila y ejecuta las pruebas con Testcontainers sobre PostgreSQL 18, lo que incluye correr las migraciones Flyway desde cero) y `frontend` (lint con `npm run lint` y build de Angular). Ambos jobs deben pasar para poder mezclar; el resultado se ve en la sección de checks del PR.
 - Despliegue: `main` → Azure Container Apps (API, `backend/Dockerfile`) + Vercel (frontend), con la BD en Neon (detalle en [despliegue.md](arquitectura/despliegue.md)). URL pública: https://nexfit-vert.vercel.app.
 - **Protección de `develop` (activa):** un ruleset exige los checks `backend` y `frontend` en verde, PR obligatorio sin aprobaciones y prohíbe borrar la rama o reescribir su historial. Un PR con lint o pruebas fallidas no se puede mezclar.
-- Respaldo diario: `backup.yml` (TT-10). Las pruebas del frontend (`*.spec.ts`) existen, pero `ci.yml` todavía solo corre lint y build del frontend: ejecuta `npm test -- --watch=false` antes de abrir el PR. Agregar `npm test` al CI queda como mejora pendiente.
+- `pr-issue.yml` corre en cada PR hacia `develop` y falla si no referencia una issue `NEX-xx` (NEX-136). Para que bloquee la fusión, el dueño del repositorio debe agregar el check `issue-vinculada` a los checks requeridos del ruleset de `develop`.
+- Respaldo diario: `backup.yml` (TT-10). `ci.yml` corre las pruebas del frontend (`npm test`) y mide la cobertura de backend (JaCoCo) y de frontend (Vitest); el porcentaje aparece en el resumen de cada ejecución (NEX-134).

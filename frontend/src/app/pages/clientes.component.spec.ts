@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ClientesComponent } from './clientes.component';
 
 const laura = {
@@ -11,7 +12,7 @@ const laura = {
   lastName: 'Gómez',
   active: true,
   membershipStatus: 'active',
-  membershipEndDate: '2026-12-15'
+  membershipEndDate: '2099-12-15'
 };
 const pedro = {
   ...laura,
@@ -53,13 +54,18 @@ const politica = {
   healthText: 'Autorización expresa para datos de salud (texto completo).'
 };
 
+const PLANES = [
+  { id: 1, name: 'Mensual', description: null, price: 89000, durationDays: 30, benefits: null, active: true },
+  { id: 2, name: 'Trimestral', description: null, price: 240000, durationDays: 90, benefits: null, active: true }
+];
+
 describe('ClientesComponent', () => {
   let fixture: ComponentFixture<ClientesComponent>;
   let http: HttpTestingController;
 
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ClientesComponent);
     fixture.detectChanges();
@@ -107,29 +113,35 @@ describe('ClientesComponent', () => {
   }
 
   async function abrirRegistro() {
-    boton('Registrar cliente').click();
+    boton('Afiliar cliente').click();
     fixture.detectChanges();
     http.expectOne({ method: 'GET', url: '/api/health-insurance-providers' }).flush([
       { id: 3, name: 'Sanitas' },
       { id: 4, name: 'Sura' }
     ]);
     http.expectOne({ method: 'GET', url: '/api/legal/policy' }).flush(politica);
+    http.expectOne({ method: 'GET', url: '/api/membership-plans' }).flush(PLANES);
     await refrescar();
   }
 
   async function abrirRegistroSinPolitica() {
-    boton('Registrar cliente').click();
+    boton('Afiliar cliente').click();
     fixture.detectChanges();
     http.expectOne({ method: 'GET', url: '/api/health-insurance-providers' }).flush([
       { id: 3, name: 'Sanitas' },
       { id: 4, name: 'Sura' }
     ]);
     http.expectOne({ method: 'GET', url: '/api/legal/policy' }).flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne({ method: 'GET', url: '/api/membership-plans' }).flush(PLANES);
     await refrescar();
   }
 
+  /** Paso 1 (documento) y paso 2 (afiliación): al terminar queda en el paso 3, Plan y pago. */
   async function llenarRegistro() {
     escribir('documentNumber', '3030');
+    await refrescar();
+    boton('Continuar').click();
+    await refrescar();
     escribir('firstName', 'Camila');
     escribir('lastName', 'Rojas');
     escribir('birthDate', '1999-05-06');
@@ -141,6 +153,8 @@ describe('ClientesComponent', () => {
     escribir('contactoTelefono', '3205550000');
     marcar('healthConsent', true);
     marcar('privacyAccepted', true);
+    await refrescar();
+    boton('Continuar').click();
     await refrescar();
   }
 
@@ -167,9 +181,9 @@ describe('ClientesComponent', () => {
     expect(filas[0].textContent).toContain('CC 1010');
     expect(filas[0].textContent).toContain('Activa');
     expect(filas[0].textContent).toContain('Vigente');
-    expect(filas[0].textContent).toContain('15/12/2026');
+    expect(filas[0].textContent).toContain('15/12/2099');
     expect(filas[1].textContent).toContain('Inactiva');
-    expect(filas[1].textContent).toContain('Sin membresía');
+    expect(filas[1].textContent).toContain('Sin plan');
     expect(filas[2].textContent).toContain('Vencida');
   });
 
@@ -278,6 +292,9 @@ describe('ClientesComponent', () => {
   it('registrar abre el formulario con las EPS del catálogo y contacto de emergencia obligatorio', async () => {
     await cargar();
     await abrirRegistro();
+    escribir('documentNumber', '3030');
+    boton('Continuar').click();
+    await refrescar();
     const opciones = Array.from(el().querySelectorAll('select[name="epsId"] option')).map((o) => o.textContent?.trim());
     expect(opciones).toEqual(['Selecciona una EPS', 'Sanitas', 'Sura']);
     expect(el().textContent).toContain('Contacto de emergencia (obligatorio)');
@@ -331,6 +348,7 @@ describe('ClientesComponent', () => {
   it('un error de campo se muestra bajo ese campo y el formulario queda abierto', async () => {
     await cargar();
     await abrirRegistro();
+    await llenarRegistro();
     enviar();
 
     http
@@ -339,12 +357,14 @@ describe('ClientesComponent', () => {
     await refrescar();
 
     expect(el().textContent).toContain('La EPS es obligatoria');
+    expect(el().querySelector('select[name="epsId"]')).not.toBeNull(); // volvió al paso de afiliación
     expect(el().querySelector('form:not([role="search"])')).not.toBeNull();
   });
 
   it('el error del contacto de emergencia se muestra en su bloque', async () => {
     await cargar();
     await abrirRegistro();
+    await llenarRegistro();
     enviar();
 
     http
@@ -361,6 +381,7 @@ describe('ClientesComponent', () => {
   it('un conflicto sin campo (409) se muestra como mensaje general', async () => {
     await cargar();
     await abrirRegistro();
+    await llenarRegistro();
     enviar();
 
     http
@@ -374,6 +395,9 @@ describe('ClientesComponent', () => {
   it('al abrir el registro muestra el texto de la política con versión, fecha y estado borrador', async () => {
     await cargar();
     await abrirRegistro();
+    escribir('documentNumber', '3030');
+    boton('Continuar').click();
+    await refrescar();
 
     const texto = el().textContent!;
     expect(texto).toContain('versión 0.1-borrador');
@@ -387,9 +411,11 @@ describe('ClientesComponent', () => {
     await cargar();
     await abrirRegistroSinPolitica();
 
+    escribir('documentNumber', '3030');
+    boton('Continuar').click();
+    await refrescar();
     expect(el().textContent).toContain('No se pudo cargar la política vigente');
-    const registrar = boton('Registrar');
-    expect(registrar.disabled).toBe(true);
+    expect(boton('Continuar').disabled).toBe(true);
     enviar();
     await refrescar();
     http.expectNone({ method: 'POST', url: '/api/clients' });
@@ -397,7 +423,7 @@ describe('ClientesComponent', () => {
 
   it('si el catálogo de EPS no carga, avisa', async () => {
     await cargar();
-    boton('Registrar cliente').click();
+    boton('Afiliar cliente').click();
     fixture.detectChanges();
     http.expectOne('/api/health-insurance-providers').flush(null, { status: 500, statusText: 'x' });
     await refrescar();
@@ -471,5 +497,221 @@ describe('ClientesComponent', () => {
     await refrescar();
 
     expect(el().textContent).toContain('solo está permitida para Staff');
+  });
+
+  // ---- afiliación en tres pasos ------------------------------------------------------------------
+
+  it('el paso 1 exige el documento y no avanza sin él', async () => {
+    await cargar();
+    await abrirRegistro();
+    boton('Continuar').click();
+    await refrescar();
+    expect(el().textContent).toContain('Escribe el número de documento.');
+    expect(el().querySelector('[name="firstName"]')).toBeNull();
+    expect(el().querySelector('[aria-current="step"]')?.textContent).toContain('Buscar');
+  });
+
+  it('el paso 2 pide EPS, contacto de emergencia y autorizaciones junto a cada campo (RN-25)', async () => {
+    await cargar();
+    await abrirRegistro();
+    escribir('documentNumber', '3030');
+    boton('Continuar').click();
+    await refrescar();
+    boton('Continuar').click();
+    await refrescar();
+    const textos = Array.from(el().querySelectorAll('.nf-error-campo')).map((n) => n.textContent);
+    expect(textos).toContain('Selecciona la EPS.');
+    expect(textos).toContain('Completa nombre, parentesco y teléfono del contacto de emergencia.');
+    expect(textos).toContain('Se necesita la autorización de datos de salud.');
+    expect(el().querySelector('[aria-current="step"]')?.textContent).toContain('Afiliación');
+    http.expectNone({ method: 'POST', url: '/api/clients' });
+  });
+
+  it('Atrás conserva lo escrito', async () => {
+    await cargar();
+    await abrirRegistro();
+    await llenarRegistro();
+    boton('Atrás').click();
+    await refrescar();
+    await refrescar();
+    expect(el().querySelector<HTMLInputElement>('[name="firstName"]')?.value).toBe('Camila');
+  });
+
+  it('afilia y contrata el plan con el pago: primero POST /clients y luego POST /memberships', async () => {
+    await cargar();
+    await abrirRegistro();
+    await llenarRegistro();
+    elegir('planId', 2);
+    elegir('metodo', 1);
+    await refrescar();
+    expect(boton('Afiliar y contratar')).toBeDefined();
+    enviar();
+    http.expectOne({ method: 'POST', url: '/api/clients' }).flush({ userId: 30, memberId: 40, temporaryPassword: 'Temp-123-abc' }, { status: 201, statusText: 'Created' });
+    const contrato = http.expectOne({ method: 'POST', url: '/api/memberships' });
+    expect(contrato.request.body).toEqual({ memberId: 40, planId: 2, payment: { method: 'card', status: 'completed' } });
+    contrato.flush({ membership: {}, payment: {} }, { status: 201, statusText: 'Created' });
+    pedirListado().flush(pagina([laura]));
+    await refrescar();
+    expect(el().querySelector('[role="status"]')?.textContent).toContain('Temp-123-abc');
+    expect(el().textContent).toContain('Plan contratado: Trimestral');
+  });
+
+  it('un pago pendiente se envía como pendiente', async () => {
+    await cargar();
+    await abrirRegistro();
+    await llenarRegistro();
+    elegir('planId', 1);
+    await refrescar();
+    const pendiente = el().querySelectorAll<HTMLInputElement>('input[name="pagoAhora"]')[1];
+    pendiente.checked = true;
+    pendiente.dispatchEvent(new Event('change'));
+    await refrescar();
+    enviar();
+    http.expectOne({ method: 'POST', url: '/api/clients' }).flush({ userId: 9, memberId: 41, firstName: 'Camila', lastName: 'Rojas' });
+    expect(http.expectOne({ method: 'POST', url: '/api/memberships' }).request.body.payment).toEqual({ method: 'cash', status: 'pending' });
+  });
+
+  it('si la contratación falla, el cliente ya quedó afiliado: reintenta solo la contratación', async () => {
+    await cargar();
+    await abrirRegistro();
+    await llenarRegistro();
+    elegir('planId', 1);
+    await refrescar();
+    enviar();
+    http.expectOne({ method: 'POST', url: '/api/clients' }).flush({ userId: 30, memberId: 40, temporaryPassword: 'Temp-123-abc' }, { status: 201, statusText: 'Created' });
+    http.expectOne({ method: 'POST', url: '/api/memberships' }).flush({ message: 'El plan ya no está disponible' }, { status: 409, statusText: 'x' });
+    await refrescar();
+    expect(el().textContent).toContain('ya quedó afiliado, pero no se pudo contratar el plan: El plan ya no está disponible');
+    expect(el().textContent).toContain('Temp-123-abc');
+
+    boton('Reintentar contratación').click();
+    http.expectNone({ method: 'POST', url: '/api/clients' });
+    http.expectOne({ method: 'POST', url: '/api/memberships' }).flush({ membership: {}, payment: null }, { status: 201, statusText: 'Created' });
+    pedirListado().flush(pagina([laura]));
+    await refrescar();
+    expect(el().textContent).toContain('Cliente registrado');
+  });
+
+  it('terminar sin plan entrega la contraseña temporal', async () => {
+    await cargar();
+    await abrirRegistro();
+    await llenarRegistro();
+    elegir('planId', 1);
+    await refrescar();
+    enviar();
+    http.expectOne({ method: 'POST', url: '/api/clients' }).flush({ userId: 30, memberId: 40, temporaryPassword: 'Temp-123-abc' }, { status: 201, statusText: 'Created' });
+    http.expectOne({ method: 'POST', url: '/api/memberships' }).flush({ message: 'Sin cupo' }, { status: 409, statusText: 'x' });
+    await refrescar();
+    boton('Terminar sin plan').click();
+    pedirListado().flush(pagina([laura]));
+    await refrescar();
+    expect(el().querySelector('[role="status"]')?.textContent).toContain('Temp-123-abc');
+    expect(el().querySelector('aside')).toBeNull();
+  });
+
+  it('un 409 con campo (si el API lo envía) por correo repetido vuelve al paso 2 y se muestra junto al correo', async () => {
+    await cargar();
+    await abrirRegistro();
+    await llenarRegistro();
+    enviar();
+    http
+      .expectOne({ method: 'POST', url: '/api/clients' })
+      .flush({ code: 'EMAIL_TAKEN', field: 'email', message: 'Ese correo ya está registrado' }, { status: 409, statusText: 'x' });
+    await refrescar();
+    expect(el().querySelector('[aria-current="step"]')?.textContent).toContain('Afiliación');
+    expect(el().querySelector('#email')?.parentElement?.textContent).toContain('Ese correo ya está registrado');
+  });
+
+  it('un 409 con campo (si el API lo envía) por documento repetido vuelve al paso 1 y se muestra junto al documento', async () => {
+    await cargar();
+    await abrirRegistro();
+    await llenarRegistro();
+    enviar();
+    http
+      .expectOne({ method: 'POST', url: '/api/clients' })
+      .flush({ code: 'DOCUMENT_TAKEN', field: 'documentNumber', message: 'Ese documento ya está registrado' }, { status: 409, statusText: 'x' });
+    await refrescar();
+    expect(el().querySelector('[aria-current="step"]')?.textContent).toContain('Buscar');
+    expect(el().querySelector('#documentNumber')?.parentElement?.textContent).toContain('Ese documento ya está registrado');
+  });
+
+  // ---- renovar y contratar -----------------------------------------------------------------------
+
+  it('ofrece Renovar a la vencida y Contratar a quien no tiene plan, pero no a la vigente lejana', async () => {
+    await cargar(pagina([laura, { ...pedro, active: true }, vencido]));
+    const filas = el().querySelectorAll('tbody tr');
+    expect(filas[0].querySelector('.renovar')).toBeNull();
+    expect(filas[1].querySelector('.renovar')?.textContent).toContain('Contratar');
+    expect(filas[2].querySelector('.renovar')?.textContent).toContain('Renovar');
+  });
+
+  it('marca «Por vencer» a la vigente que vence en una semana o menos', async () => {
+    const pronto = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    await cargar(pagina([{ ...laura, membershipEndDate: pronto }]));
+    expect(el().querySelector('tbody tr')?.textContent).toContain('Por vencer');
+    expect(el().querySelector('tbody tr .renovar')?.textContent).toContain('Renovar');
+  });
+
+  it('renueva la membresía más reciente con el plan elegido y el pago', async () => {
+    await cargar(pagina([vencido]));
+    el().querySelector<HTMLButtonElement>('.renovar')!.click();
+    http.expectOne((r) => r.url === '/api/membership-plans').flush(PLANES);
+    http
+      .expectOne((r) => r.url === '/api/memberships' && r.params.get('memberId') === '7')
+      .flush([
+        { id: 3, memberId: 7, planName: 'Antiguo', endDate: '2025-01-01', effectiveStatus: 'expired' },
+        { id: 4, memberId: 7, planName: 'Mensual', endDate: '2026-05-01', effectiveStatus: 'expired' }
+      ]);
+    await refrescar();
+    expect(el().querySelector('#titulo-renovar')?.textContent).toContain('Renovar membresía');
+    expect(el().textContent).toContain('Mismo plan (Mensual)');
+    elegir('renovarPlan', 2);
+    await refrescar();
+    el().querySelector('aside form')!.dispatchEvent(new Event('submit'));
+    const req = http.expectOne({ method: 'POST', url: '/api/memberships/4/renew' });
+    expect(req.request.body).toEqual({ planId: 2, payment: { method: 'cash', status: 'completed' } });
+    req.flush({ membership: {}, payment: {} }, { status: 201, statusText: 'Created' });
+    pedirListado().flush(pagina([laura]));
+    await refrescar();
+    expect(el().querySelector('aside')).toBeNull();
+  });
+
+  it('contrata un plan a quien no tenía membresía y exige elegirlo', async () => {
+    await cargar(pagina([{ ...pedro, active: true }]));
+    el().querySelector<HTMLButtonElement>('.renovar')!.click();
+    http.expectOne((r) => r.url === '/api/membership-plans').flush(PLANES);
+    http.expectOne((r) => r.url === '/api/memberships').flush([]);
+    await refrescar();
+    expect(el().querySelector('#titulo-renovar')?.textContent).toContain('Contratar plan');
+    el().querySelector('aside form')!.dispatchEvent(new Event('submit'));
+    await refrescar();
+    expect(el().textContent).toContain('Selecciona el plan.');
+    elegir('renovarPlan', 1);
+    await refrescar();
+    el().querySelector('aside form')!.dispatchEvent(new Event('submit'));
+    const req = http.expectOne({ method: 'POST', url: '/api/memberships' });
+    expect(req.request.body).toMatchObject({ memberId: 6, planId: 1 });
+    req.flush({ membership: {}, payment: null }, { status: 201, statusText: 'Created' });
+    pedirListado().flush(pagina([laura]));
+  });
+
+  it('muestra el error del servidor al renovar', async () => {
+    await cargar(pagina([vencido]));
+    el().querySelector<HTMLButtonElement>('.renovar')!.click();
+    http.expectOne((r) => r.url === '/api/membership-plans').flush(PLANES);
+    http.expectOne((r) => r.url === '/api/memberships').flush([{ id: 4, memberId: 7, planName: 'Mensual', endDate: '2026-05-01', effectiveStatus: 'expired' }]);
+    await refrescar();
+    el().querySelector('aside form')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/memberships/4/renew').flush({ message: 'La membresía no se puede renovar' }, { status: 409, statusText: 'x' });
+    await refrescar();
+    expect(el().querySelector('aside .nf-alerta')?.textContent).toContain('La membresía no se puede renovar');
+  });
+
+  it('el detalle ofrece asignar entrenador sin salir de la función', async () => {
+    await cargar();
+    el().querySelector<HTMLButtonElement>('.ver')!.click();
+    http.expectOne('/api/clients/5').flush(detalle);
+    await refrescar();
+    expect(el().querySelector('aside a[href="/alumnos"]')?.textContent).toContain('Asignar entrenador');
   });
 });
