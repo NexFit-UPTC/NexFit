@@ -63,10 +63,18 @@ describe('PanelComponent', () => {
     http.expectOne((r) => r.url === url && filtro(r.params));
   const pagina = (content: unknown[]) => ({ content, page: 0, size: 50, totalElements: content.length, totalPages: 1 });
 
+  /** Las tres lecturas de «Primeros pasos» (G15), con un gimnasio completo. */
+  function completarPrimerosPasos() {
+    pedir('/api/branches').flush([{ id: 1, name: 'Sede Centro', active: true }]);
+    pedir('/api/membership-plans').flush([{ id: 1, name: 'Mensual', active: true }]);
+    pedir('/api/staff').flush({ content: [], page: 0, size: 1, totalElements: 3, totalPages: 1 });
+  }
+
   /** Responde las seis lecturas del panel del gimnasio; cada una se puede cambiar por prueba. */
   async function cargarAdmin(
     datos: Partial<{
       hoy: unknown[]; abiertos: unknown[]; equipos: unknown[]; clases: unknown[]; vencen: unknown[]; entrenadores: unknown[];
+      sedes: unknown[]; planes: unknown[]; personal: number;
     }> = {}
   ) {
     montar(['admin']);
@@ -77,10 +85,35 @@ describe('PanelComponent', () => {
     pedir('/api/classes').flush(pagina(datos.clases ?? []));
     pedir('/api/memberships').flush(datos.vencen ?? []);
     pedir('/api/trainers').flush(datos.entrenadores ?? []);
+    // «Primeros pasos» (G15): por defecto el gimnasio está completo (una sede, un plan, tres personas de personal).
+    pedir('/api/branches').flush(datos.sedes ?? [{ id: 1, name: 'Sede Centro', active: true }]);
+    pedir('/api/membership-plans').flush(datos.planes ?? [{ id: 1, name: 'Mensual', active: true }]);
+    pedir('/api/staff').flush({ content: [], page: 0, size: 1, totalElements: datos.personal ?? 3, totalPages: 1 });
     await estabilizar();
   }
 
   afterEach(() => http.verify());
+
+  it('G15: gimnasio completo (sede, plan y personal) no muestra «Primeros pasos» aunque no haya clases', async () => {
+    await cargarAdmin({ clases: [] });
+    expect(el().textContent).not.toContain('Primeros pasos');
+  });
+
+  it('G15: gimnasio sin sede ni plan muestra la lista de pasos con enlaces y marca lo hecho', async () => {
+    await cargarAdmin({ sedes: [], planes: [], personal: 1 });
+    const tarjeta = el().querySelector('[aria-labelledby="titulo-pasos"]')!;
+    expect(tarjeta.textContent).toContain('Primeros pasos');
+    const pasos = Array.from(tarjeta.querySelectorAll('li'));
+    expect(pasos).toHaveLength(5);
+    expect(pasos[0].textContent).toContain('Pendiente');
+    expect(pasos[3].textContent).toContain('Hecho'); // el panel de prueba trae 612 clientes activos
+    expect(pasos[0].querySelector('a')!.getAttribute('href')).toBe('/planes');
+  });
+
+  it('G15: con sede y plan pero sin más personal que el Administrador sigue apareciendo', async () => {
+    await cargarAdmin({ personal: 1 });
+    expect(el().textContent).toContain('Primeros pasos');
+  });
 
   it('el Administrador ve las cuatro tarjetas del mockup 18 con la fecha del gimnasio', async () => {
     await cargarAdmin({ abiertos: [ingreso(1, 'Laura Gómez', '2026-11-07T22:42:00Z')] });
@@ -123,6 +156,7 @@ describe('PanelComponent', () => {
     expect(vencen.request.params.get('expiringInDays')).toBe('7');
     vencen.flush([]);
     pedir('/api/trainers').flush([]);
+    completarPrimerosPasos();
     await estabilizar();
   });
 
@@ -232,6 +266,7 @@ describe('PanelComponent', () => {
     pedir('/api/classes').flush(pagina([]));
     pedir('/api/memberships').flush([]);
     pedir('/api/trainers').flush([]);
+    completarPrimerosPasos();
     await estabilizar();
     expect(el().querySelector('[role="alert"]')!.textContent).toContain('entradas por hora');
     expect(el().querySelectorAll('.cifra')).toHaveLength(4);

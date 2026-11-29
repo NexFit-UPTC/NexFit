@@ -246,7 +246,7 @@ const ENTIDADES: Record<string, string> = {
           <p class="fecha">Plataforma NexFit. El Master no ve datos de clientes ni del personal.</p>
           <h1 id="titulo-plataforma">Plataforma</h1>
         </header>
-        <a class="nf-boton" routerLink="/establecimientos">Nuevo gimnasio</a>
+        <a class="nf-boton" routerLink="/establecimientos" [queryParams]="{ nuevo: 1 }">Nuevo gimnasio</a>
       </div>
 
       @if (error()) {
@@ -336,7 +336,12 @@ const ENTIDADES: Record<string, string> = {
                     </td>
                     <td>
                       <div class="acciones">
-                        <a class="nf-boton-sec" routerLink="/establecimientos" [attr.aria-label]="'Gestionar ' + g.name">
+                        <a
+                          class="nf-boton-sec"
+                          routerLink="/establecimientos"
+                          [queryParams]="{ editar: g.id }"
+                          [attr.aria-label]="'Gestionar ' + g.name"
+                        >
                           Gestionar
                         </a>
                         <a

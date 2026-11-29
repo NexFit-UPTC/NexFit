@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   DatosEstablecimiento,
   errorDeApi,
@@ -12,10 +13,28 @@ const ZONA_POR_DEFECTO = 'America/Bogota';
 /** Mismos límites y formato que el backend (EstablishmentController). */
 const LONGITUD_MAXIMA = 150;
 const FORMATO_CORREO = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
+/** Zonas más usadas: un selector evita que una errata guarde una zona inválida (M04). */
+const ZONAS = [
+  'America/Bogota',
+  'America/Mexico_City',
+  'America/Lima',
+  'America/Santiago',
+  'America/Argentina/Buenos_Aires',
+  'Europe/Madrid',
+  'UTC'
+];
 
 @Component({
   selector: 'app-establecimientos',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
+  styles: `
+    .nombre-gimnasio {
+      min-width: 160px;
+    }
+    .nf-acciones-celda button {
+      white-space: nowrap;
+    }
+  `,
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
@@ -42,7 +61,12 @@ const FORMATO_CORREO = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
         }
         <label class="nf-campo">
           Zona horaria
-          <input class="nf-entrada" name="timezone" [(ngModel)]="f.timezone" />
+          <select class="nf-entrada" name="timezone" [(ngModel)]="f.timezone">
+            @for (z of zonasConActual(); track z) {
+              <option [value]="z">{{ z }}</option>
+            }
+          </select>
+          <span class="nf-ayuda">Define a qué hora vencen las membresías y se programan las clases. Ejemplo: America/Bogota.</span>
         </label>
         @if (errores()['timezone']) {
           <p class="nf-error-campo" role="alert">{{ errores()['timezone'] }}</p>
@@ -57,6 +81,12 @@ const FORMATO_CORREO = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
       </form>
     }
 
+    @if (creado(); as c) {
+      <p class="nf-ayuda" role="status">
+        Gimnasio «{{ c.name }}» creado. Aún no tiene Administrador:
+        <a [routerLink]="['/administrador']" [queryParams]="{ org: c.id }">Asignar administrador a {{ c.name }}</a>
+      </p>
+    }
     @if (error()) {
       <p class="nf-alerta" role="alert">{{ error() }}</p>
     }
@@ -84,7 +114,7 @@ const FORMATO_CORREO = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
         <tbody>
           @for (e of lista(); track e.id) {
             <tr>
-              <td>{{ e.name }}</td>
+              <td class="nombre-gimnasio">{{ e.name }}</td>
               <td>{{ e.contactEmail }}</td>
               <td>{{ e.timezone }}</td>
               <td>
@@ -108,6 +138,13 @@ const FORMATO_CORREO = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
 })
 export class EstablecimientosComponent implements OnInit {
   private readonly api = inject(EstablecimientosService);
+  private readonly ruta = inject(ActivatedRoute);
+
+  protected readonly creado = signal<{ id: number; name: string } | null>(null);
+  protected readonly zonasConActual = computed(() => {
+    const actual = this.formulario()?.timezone;
+    return actual && !ZONAS.includes(actual) ? [actual, ...ZONAS] : ZONAS;
+  });
 
   protected readonly lista = signal<ResumenEstablecimiento[]>([]);
   protected readonly cargando = signal(true);
@@ -121,8 +158,22 @@ export class EstablecimientosComponent implements OnInit {
   protected readonly errorGeneral = signal<string | null>(null);
   protected readonly guardando = signal(false);
 
+  private pedidoAtendido = false;
+
   ngOnInit() {
     this.recargar();
+  }
+
+  /** Desde el panel de Plataforma: ?nuevo=1 abre la creación y ?editar=<id> abre la edición de ese gimnasio (M02). */
+  private atenderPedido() {
+    const params = this.ruta.snapshot.queryParamMap;
+    if (params.get('nuevo') === '1') {
+      this.nuevo();
+      return;
+    }
+    const id = Number(params.get('editar'));
+    const e = Number.isInteger(id) ? this.lista().find((x) => x.id === id) : undefined;
+    if (e) this.editar(e);
   }
 
   protected nuevo() {
@@ -151,9 +202,10 @@ export class EstablecimientosComponent implements OnInit {
     this.errores.set({});
     const peticion = id === null ? this.api.crear(datos) : this.api.editar(id, datos);
     peticion.subscribe({
-      next: () => {
+      next: (guardado) => {
         this.guardando.set(false);
         this.formulario.set(null);
+        this.creado.set(id === null ? { id: guardado.id, name: guardado.name } : null);
         this.recargar();
       },
       error: (e: HttpErrorResponse) => {
@@ -206,6 +258,7 @@ export class EstablecimientosComponent implements OnInit {
 
   private abrir(id: number | null, datos: DatosEstablecimiento) {
     this.editandoId.set(id);
+    this.creado.set(null);
     this.errores.set({});
     this.errorGeneral.set(null);
     this.formulario.set(datos);
@@ -218,6 +271,10 @@ export class EstablecimientosComponent implements OnInit {
         this.lista.set(datos);
         this.error.set(null);
         this.cargando.set(false);
+        if (!this.pedidoAtendido) {
+          this.pedidoAtendido = true;
+          this.atenderPedido();
+        }
       },
       error: () => {
         this.error.set('No se pudo cargar el listado.');
