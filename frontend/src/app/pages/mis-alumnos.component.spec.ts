@@ -1,19 +1,36 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { MisAlumnosComponent } from './mis-alumnos.component';
+
+const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+const hace = (dias: number) => new Date(Date.parse(`${hoy}T12:00:00Z`) - dias * 86_400_000).toISOString().slice(0, 10);
+
+const ALUMNOS = [
+  {
+    memberId: 20, name: 'Luis Gómez', age: 34,
+    emergencyContact: { fullName: 'Marta Gómez', relationship: 'Madre', phone: '3001112233' },
+    activeRoutines: 2, lastCheckIn: '2026-11-01'
+  },
+  { memberId: 21, name: 'Eva Soto', age: null, emergencyContact: null, activeRoutines: 0, lastCheckIn: null },
+  { memberId: 22, name: 'Ana Ruiz', age: 28, emergencyContact: null, activeRoutines: 1, lastCheckIn: hace(1) }
+];
 
 describe('MisAlumnosComponent', () => {
   let fixture: ComponentFixture<MisAlumnosComponent>;
   let http: HttpTestingController;
   const el = () => fixture.nativeElement as HTMLElement;
 
-  async function montar() {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  function montar() {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(MisAlumnosComponent);
     fixture.detectChanges();
-    return http.expectOne({ method: 'GET', url: '/api/my-students' });
+    return {
+      alumnos: http.expectOne({ method: 'GET', url: '/api/my-students' }),
+      clases: http.expectOne((r) => r.method === 'GET' && r.url === '/api/classes')
+    };
   }
 
   async function estabilizar() {
@@ -21,40 +38,97 @@ describe('MisAlumnosComponent', () => {
     fixture.detectChanges();
   }
 
+  const tarjetas = () => el().querySelectorAll('.alumnos > li');
+  const filtro = (texto: string) =>
+    Array.from(el().querySelectorAll<HTMLButtonElement>('.filtros button')).find((b) => b.textContent?.includes(texto))!;
+
   it('muestra cada alumno con edad, rutinas, última asistencia y contacto de emergencia', async () => {
-    const req = await montar();
-    req.flush([
-      {
-        memberId: 20, name: 'Luis Gómez', age: 34,
-        emergencyContact: { fullName: 'Marta Gómez', relationship: 'Madre', phone: '3001112233' },
-        activeRoutines: 2, lastCheckIn: '2026-11-01'
-      },
-      { memberId: 21, name: 'Eva Soto', age: null, emergencyContact: null, activeRoutines: 0, lastCheckIn: null }
-    ]);
+    const { alumnos, clases } = montar();
+    alumnos.flush(ALUMNOS);
+    clases.flush({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 });
     await estabilizar();
-    const tarjetas = el().querySelectorAll('li');
-    expect(tarjetas).toHaveLength(2);
-    expect(tarjetas[0].textContent).toContain('34 años');
-    expect(tarjetas[0].textContent).toContain('2 rutinas activas');
-    expect(tarjetas[0].textContent).toContain('01/11/2026');
-    expect(tarjetas[0].textContent).toContain('Marta Gómez (Madre)');
-    expect(tarjetas[0].querySelector('a')?.getAttribute('href')).toBe('tel:3001112233');
-    expect(tarjetas[1].textContent).toContain('Edad no registrada');
-    expect(tarjetas[1].textContent).toContain('sin asistencias');
-    expect(tarjetas[1].textContent).toContain('Sin contacto de emergencia');
+    expect(tarjetas()).toHaveLength(3);
+    expect(tarjetas()[0].textContent).toContain('34 años');
+    expect(tarjetas()[0].textContent).toContain('2 rutinas activas');
+    expect(tarjetas()[0].textContent).toContain('01/11/2026');
+    expect(tarjetas()[0].textContent).toContain('Marta Gómez (Madre)');
+    expect(tarjetas()[0].querySelector('a[href^="tel:"]')?.getAttribute('href')).toBe('tel:3001112233');
+    expect(tarjetas()[0].querySelector('h2 a')?.getAttribute('href')).toBe('/mis-alumnos/20');
+    expect(tarjetas()[1].textContent).toContain('Edad no registrada');
+    expect(tarjetas()[1].textContent).toContain('sin asistencias');
+    expect(tarjetas()[1].textContent).toContain('Sin contacto de emergencia');
+  });
+
+  it('calcula los conteos y filtra en el front', async () => {
+    const { alumnos, clases } = montar();
+    alumnos.flush(ALUMNOS);
+    clases.flush({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 });
+    await estabilizar();
+    expect(filtro('Todos').textContent).toContain('3');
+    expect(filtro('Con rutina activa').textContent).toContain('2');
+    expect(filtro('Sin rutina activa').textContent).toContain('1');
+    expect(filtro('Sin entrar').textContent).toContain('2'); // Luis (2026-11-01) y Eva (nunca)
+
+    filtro('Sin rutina activa').click();
+    await estabilizar();
+    expect(tarjetas()).toHaveLength(1);
+    expect(tarjetas()[0].textContent).toContain('Eva Soto');
+    expect(filtro('Sin rutina activa').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('busca por nombre y avisa cuando nada coincide', async () => {
+    const { alumnos, clases } = montar();
+    alumnos.flush(ALUMNOS);
+    clases.flush({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 });
+    await estabilizar();
+    const entrada = el().querySelector<HTMLInputElement>('#buscar-alumno')!;
+    entrada.value = 'ana';
+    entrada.dispatchEvent(new Event('input'));
+    await estabilizar();
+    expect(tarjetas()).toHaveLength(1);
+    expect(tarjetas()[0].textContent).toContain('Ana Ruiz');
+    entrada.value = 'zzz';
+    entrada.dispatchEvent(new Event('input'));
+    await estabilizar();
+    expect(el().querySelector('.nf-vacio')?.textContent).toContain('Ningún alumno coincide');
+  });
+
+  it('lista las clases de hoy del gimnasio con sus reservas', async () => {
+    const { alumnos, clases } = montar();
+    expect(clases.request.params.get('status')).toBe('scheduled');
+    expect(clases.request.params.get('from')).toBe(`${hoy}T00:00:00-05:00`);
+    alumnos.flush([]);
+    clases.flush({
+      content: [
+        { id: 2, name: 'Fuerza guiada', branchName: 'Sede Norte', startsAt: `${hoy}T19:00:00-05:00`, confirmedBookings: 9, capacity: 12 },
+        { id: 1, name: 'Movilidad', branchName: 'Sede Centro', startsAt: `${hoy}T12:30:00-05:00`, confirmedBookings: 6, capacity: 12 }
+      ],
+      page: 0, size: 50, totalElements: 2, totalPages: 1
+    });
+    await estabilizar();
+    const filas = el().querySelectorAll('.clases li');
+    expect(filas).toHaveLength(2);
+    expect(filas[0].textContent).toContain('12:30');
+    expect(filas[0].textContent).toContain('Movilidad');
+    expect(filas[1].textContent).toContain('9/12 reservas');
   });
 
   it('invita a pedir la asignación cuando no hay alumnos', async () => {
-    const req = await montar();
-    req.flush([]);
+    const { alumnos, clases } = montar();
+    alumnos.flush([]);
+    clases.flush({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 });
     await estabilizar();
     expect(el().querySelector('.nf-vacio')?.textContent).toContain('Aún no tienes alumnos');
+    expect(el().querySelector('aside')?.textContent).toContain('Hoy no hay clases programadas');
   });
 
-  it('muestra el error si falla la consulta', async () => {
-    const req = await montar();
-    req.flush({ message: 'Sin permiso' }, { status: 403, statusText: 'Forbidden' });
+  it('muestra el error de cada consulta junto a su bloque', async () => {
+    const { alumnos, clases } = montar();
+    alumnos.flush({ message: 'Sin permiso' }, { status: 403, statusText: 'Forbidden' });
+    clases.flush({ message: 'Clases no disponibles' }, { status: 500, statusText: 'Server Error' });
     await estabilizar();
-    expect(el().querySelector('[role="alert"]')?.textContent).toContain('Sin permiso');
+    const alertas = Array.from(el().querySelectorAll('[role="alert"]')).map((a) => a.textContent);
+    expect(alertas.some((t) => t?.includes('Sin permiso'))).toBe(true);
+    expect(el().querySelector('aside [role="alert"]')).not.toBeNull();
   });
 });

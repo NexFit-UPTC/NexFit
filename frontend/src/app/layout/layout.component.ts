@@ -54,9 +54,9 @@ export const GRUPOS: Grupo[] = [
     rol: 'staff',
     titulo: 'Recepción',
     opciones: [
-      { ruta: '/asistencia', titulo: 'Recepción' }, // NEX-152/153: pantalla 16
+      { ruta: '/recepcion', titulo: 'Recepción' },
       { ruta: '/clientes', titulo: 'Clientes' },
-      { ruta: '/membresias', titulo: 'Membresías y pagos' }, // NEX-152/153: se une con /pagos
+      { ruta: '/membresias', titulo: 'Membresías y pagos' }, // NEX-153: se une con /pagos (lo usa también el Administrador)
       { ruta: '/clases', titulo: 'Clases y reservas' },
       { ruta: '/equipos', titulo: 'Equipos' }
     ]
