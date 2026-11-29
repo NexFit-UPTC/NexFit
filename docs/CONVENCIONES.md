@@ -84,10 +84,24 @@ Todo cambio entra por PR contra `develop`, con la plantilla: issue que cierra, �
 
 1. En Linear: asígnatela y pásala a **In Progress**.
 2. Crea la rama desde `develop` con el nombre que da Linear.
-3. Abre el PR hacia `develop` con `Closes NEX-xx` en la descripción: Linear la pasa a **In Review**.
-4. Con CI en verde, **Squash and merge**: Linear la pasa a **Done**.
+3. Antes de cada commit, revisa `git status` y agrega solo rutas concretas (`git add backend docs`, no `git add -A`): no deben entrar archivos generados (`frontend/coverage/`, `target/`, `node_modules/`).
+4. Abre el PR hacia `develop` con `Closes NEX-xx` en la descripción: Linear la pasa a **In Review**. Comprueba que la **base** diga `develop`.
+5. Con CI en verde, **Squash and merge**: Linear la pasa a **Done**.
 
-**Definition of Done:** criterios de aceptación verificados, pruebas automáticas de las reglas nuevas, **todo endpoint nuevo agregado a `cases()` de `AuthorizationMatrixTests`**, documentado en `docs/api/README.md` en el mismo PR, CI en verde y sin secretos en el código.
+## Definition of Done
+
+Una issue está **Done** solo si cumple las tres condiciones:
+
+1. **Fusionada en `develop`.** El PR tuvo base `develop` y se completó el *Squash and merge*. Un PR abierto, una rama o un parche sin fusionar no cuentan. Hacia `main` solo abre PR el integrador (el release `develop` → `main`) y los reverts que él apruebe.
+2. **CI en verde.** `backend` y `frontend` pasan en el PR y siguen en verde en `develop` después de fusionar.
+3. **Evidencia.** El PR enlaza la issue con `Closes NEX-xx` y la sección «Cómo se probó» dice qué se ejecutó y qué resultó (comando y resultado, o captura si es una pantalla).
+
+Además, según el cambio: criterios de aceptación verificados, pruebas automáticas de las reglas nuevas, **todo endpoint nuevo agregado a `cases()` de `AuthorizationMatrixTests`**, documentado en `docs/api/README.md` en el mismo PR, y sin secretos en el código.
+
+Cómo se hace cumplir:
+- Linear mueve la issue a **Done** al fusionar el PR con `Closes NEX-xx`. Nadie la pasa a **Done** a mano antes de que el PR esté fusionado; si pasa, vuelve a **In Progress** o **In Review**.
+- Si el CI falla en `develop` después de fusionar, la issue se reabre hasta que vuelva a estar en verde.
+- Cada semana, antes del release a `main`, el integrador revisa que toda issue en **Done** tenga su PR fusionado en `develop`.
 
 ## Autorización de endpoints (NEX-25)
 
