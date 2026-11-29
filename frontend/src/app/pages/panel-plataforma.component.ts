@@ -418,7 +418,7 @@ const ENTIDADES: Record<string, string> = {
           } @else if (eps()!.length === 0) {
             <p class="nf-vacio">El catálogo está vacío. Agrega la primera EPS.</p>
           } @else {
-            <ul class="lista eps" aria-label="EPS del catálogo">
+            <ul class="lista eps" tabindex="0" aria-label="EPS del catálogo">
               @for (e of eps()!; track e.id) {
                 <li>
                   <span>{{ e.name }}</span>
