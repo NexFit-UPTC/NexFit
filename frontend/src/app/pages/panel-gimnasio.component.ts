@@ -348,7 +348,7 @@ interface BarraHora {
           <div class="cifra acento">
             <span class="nombre">Membresías por vencer</span>
             <span class="valor">{{ g.expiringMemberships | number }}</span>
-            <span class="nota">Próximos {{ g.expiringInDays }} días</span>
+            <span class="nota">Próximos {{ g.expiringInDays }} {{ g.expiringInDays === 1 ? 'día' : 'días' }}</span>
           </div>
         </div>
 
@@ -470,7 +470,7 @@ interface BarraHora {
             @if (porVencer() === null) {
               <p class="vacio-seccion" role="status">Cargando…</p>
             } @else if (porVencer()!.length === 0) {
-              <p class="vacio-seccion">Ninguna membresía vence en los próximos {{ g.expiringInDays }} días.</p>
+              <p class="vacio-seccion">Ninguna membresía vence en los próximos {{ g.expiringInDays }} {{ g.expiringInDays === 1 ? 'día' : 'días' }}.</p>
             } @else {
               <ul class="lista">
                 @for (m of porVencer()!; track m.id) {
@@ -505,7 +505,7 @@ interface BarraHora {
                       <strong>{{ e.name }}</strong>
                       <span>{{ e.specialty || 'Sin especialidad' }}</span>
                     </span>
-                    <span class="nf-ayuda">{{ e.activeStudents }} {{ e.activeStudents === 1 ? 'alumno' : 'alumnos' }}</span>
+                    <span class="nf-ayuda">{{ e.activeStudents }} {{ e.activeStudents === 1 ? 'cliente' : 'clientes' }}</span>
                   </li>
                 }
               </ul>

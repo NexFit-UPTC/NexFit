@@ -19,8 +19,8 @@ describe('menuParaRoles (menú lateral por rol)', () => {
     expect(titulos(['trainer'])).toEqual(['Mis alumnos', 'Rutinas', 'Mis clases', 'Ejercicios', 'Mi perfil']);
   });
 
-  it('Recepción ve Recepción, Clientes, Alumnos, Membresías y pagos, Clases y reservas, Equipos y Mi perfil', () => {
-    expect(titulos(['staff'])).toEqual(['Recepción', 'Clientes', 'Alumnos', 'Membresías y pagos', 'Clases y reservas', 'Equipos', 'Mi perfil']);
+  it('Recepción ve Recepción, Clientes, Asignar entrenador, Membresías y pagos, Clases y reservas, Equipos y Mi perfil', () => {
+    expect(titulos(['staff'])).toEqual(['Recepción', 'Clientes', 'Asignar entrenador', 'Membresías y pagos', 'Clases y reservas', 'Equipos', 'Mi perfil']);
   });
 
   it('NEX-159: todos los roles tienen «Mi perfil», siempre en el último lugar y en su propio grupo sin rótulo', () => {
@@ -43,7 +43,7 @@ describe('menuParaRoles (menú lateral por rol)', () => {
   it('el Administrador ve su panel y un grupo Configuración con Auditoría y Apariencia', () => {
     const grupos = menuParaRoles(['admin']);
     expect(grupos[0].opciones.map((o) => o.titulo)).toEqual([
-      'Panel', 'Personal y roles', 'Alumnos', 'Clases y horarios', 'Equipos', 'Membresías y pagos', 'Planes y sedes'
+      'Panel', 'Personal y roles', 'Asignar entrenador', 'Clases y horarios', 'Equipos', 'Membresías y pagos', 'Planes y sedes'
     ]);
     expect(grupos[1].titulo).toBe('Configuración');
     expect(grupos[1].opciones.map((o) => o.titulo)).toEqual(['Auditoría', 'Apariencia']);

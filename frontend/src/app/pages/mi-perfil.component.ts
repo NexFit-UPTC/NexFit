@@ -250,7 +250,7 @@ export class MiPerfilComponent implements OnInit {
     const nombres: Record<string, string> = {
       master: 'Master',
       admin: 'Administrador',
-      staff: 'Staff',
+      staff: 'Recepción',
       trainer: 'Entrenador',
       client: 'Cliente'
     };

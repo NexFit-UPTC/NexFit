@@ -174,7 +174,7 @@ type EstadoFiltro = 'activas' | 'archivadas' | 'todas';
           }
         </ul>
         @if (!esEntrenador()) {
-          <p class="nf-ayuda">¿Quieres otra rutina? Pídesela a tu entrenador: él la crea y te la asigna.</p>
+          <p class="nf-ayuda">¿Quieres otra rutina? Pídesela a tu entrenador, quien la crea y te la asigna.</p>
         }
       }
     </section>

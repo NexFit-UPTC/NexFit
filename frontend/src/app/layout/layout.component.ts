@@ -41,7 +41,7 @@ export const GRUPOS: Grupo[] = [
     opciones: [
       { ruta: '/panel', titulo: 'Panel' },
       { ruta: '/personal', titulo: 'Personal y roles' },
-      { ruta: '/alumnos', titulo: 'Alumnos' },
+      { ruta: '/alumnos', titulo: 'Asignar entrenador' },
       { ruta: '/clases', titulo: 'Clases y horarios' },
       { ruta: '/equipos', titulo: 'Equipos' },
       { ruta: '/membresias', titulo: 'Membresías y pagos' },
@@ -58,7 +58,7 @@ export const GRUPOS: Grupo[] = [
     opciones: [
       { ruta: '/recepcion', titulo: 'Recepción' },
       { ruta: '/clientes', titulo: 'Clientes' },
-      { ruta: '/alumnos', titulo: 'Alumnos' },
+      { ruta: '/alumnos', titulo: 'Asignar entrenador' },
       { ruta: '/membresias', titulo: 'Membresías y pagos' }, // NEX-153: se une con /pagos (lo usa también el Administrador)
       { ruta: '/clases', titulo: 'Clases y reservas' },
       { ruta: '/equipos', titulo: 'Equipos' }
@@ -259,10 +259,10 @@ export class LayoutComponent {
     try {
       const entro = await this.auth.elegirEstablecimiento(organizationId);
       if (!entro) {
-        this.sesion.mensaje.set('No se pudo cambiar de establecimiento. Inténtalo de nuevo.');
+        this.sesion.mensaje.set('No se pudo cambiar de gimnasio. Inténtalo de nuevo.');
       }
     } catch {
-      this.sesion.mensaje.set('No se pudo cambiar de establecimiento. Inténtalo de nuevo.');
+      this.sesion.mensaje.set('No se pudo cambiar de gimnasio. Inténtalo de nuevo.');
     } finally {
       this.cambiando.set(false);
     }

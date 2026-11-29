@@ -121,7 +121,7 @@ describe('AsistenciaComponent', () => {
     expect(cabecera).toContain('Cliente');
     expect(cabecera).toContain('Registró');
     expect(el().querySelectorAll('tbody button')).toHaveLength(0);
-    expect(el().querySelectorAll('tbody tr')[0].textContent).toContain('El propio cliente');
+    expect(el().querySelectorAll('tbody tr')[0].textContent).toContain('La propia persona');
     expect(el().querySelectorAll('tbody tr')[1].textContent).toContain('Luis Gómez');
   });
 

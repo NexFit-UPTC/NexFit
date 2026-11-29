@@ -215,7 +215,7 @@ function vacio(): Formulario {
           </section>
         } @else {
           <section class="nf-tarjeta nf-aviso" role="status">
-            <p>{{ r.firstName }} {{ r.lastName }} ya existía y quedó afiliado al gimnasio.</p>
+            <p>{{ r.firstName }} {{ r.lastName }} ya existía y ahora tiene afiliación al gimnasio.</p>
             <button type="button" class="nf-boton-sec" (click)="cerrarResultado()">Cerrar</button>
           </section>
         }
@@ -408,7 +408,7 @@ function vacio(): Formulario {
                 <ul class="roles-ayuda">
                   <li>
                     <strong>Entrenador</strong>
-                    <span>Ve a sus alumnos, crea rutinas y dicta clases.</span>
+                    <span>Ve a sus clientes, crea rutinas y dicta clases.</span>
                   </li>
                   <li>
                     <strong>Recepción</strong>

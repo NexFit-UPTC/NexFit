@@ -89,7 +89,7 @@ describe('AsignacionesComponent', () => {
     http.expectOne({ method: 'GET', url: '/api/trainers' }).flush([entrenador]);
     http.expectOne((r) => r.url === '/api/trainer-assignments').flush([asignacion]);
     await estabilizar();
-    expect(el().querySelector('[role="status"]')?.textContent).toContain('Luis Gómez ahora es alumno de Ana Ruiz');
+    expect(el().querySelector('[role="status"]')?.textContent).toContain('Luis Gómez ahora entrena con Ana Ruiz');
   });
 
   it('muestra el error del servidor si el cliente ya estaba asignado', async () => {

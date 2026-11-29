@@ -7,18 +7,18 @@ import { Asignacion, AsignacionesService, Entrenador } from '../core/asignacione
 import { ClientesService, ResumenCliente } from '../core/clientes.service';
 import { errorDeApi } from '../core/establecimientos.service';
 
-/** Asignación de alumnos a entrenadores (US-39): el Administrador y el Staff asignan y retiran. */
+/** Asignación de clientes a entrenadores (US-39): el Administrador y Recepción asignan y retiran. */
 @Component({
   selector: 'app-asignaciones',
   imports: [FormsModule, DatePipe],
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
-        <h1>Alumnos de los entrenadores</h1>
+        <h1>Asignar entrenador</h1>
       </div>
 
       <form class="nf-tarjeta" (ngSubmit)="asignar()" novalidate>
-        <h2>Asignar un alumno</h2>
+        <h2>Asignar un cliente</h2>
         <div class="nf-rejilla">
           <label>
             Entrenador
@@ -26,7 +26,7 @@ import { errorDeApi } from '../core/establecimientos.service';
               <option [ngValue]="null">Selecciona…</option>
               @for (t of entrenadores(); track t.memberId) {
                 <option [ngValue]="t.memberId">
-                  {{ t.name }}{{ t.specialty ? ' · ' + t.specialty : '' }} ({{ t.activeStudents }} alumnos)
+                  {{ t.name }}{{ t.specialty ? ' · ' + t.specialty : '' }} ({{ t.activeStudents }} {{ t.activeStudents === 1 ? 'cliente' : 'clientes' }})
                 </option>
               }
             </select>
@@ -82,13 +82,13 @@ import { errorDeApi } from '../core/establecimientos.service';
       @if (cargando()) {
         <p class="nf-ayuda">Cargando…</p>
       } @else if (asignaciones().length === 0) {
-        <p class="nf-vacio">No hay alumnos asignados con esos filtros.</p>
+        <p class="nf-vacio">No hay clientes asignados con esos filtros.</p>
       } @else {
         <table class="nf-tabla">
           <thead>
             <tr>
               <th>Entrenador</th>
-              <th>Alumno</th>
+              <th>Cliente</th>
               <th>Desde</th>
               <th>Estado</th>
               <th></th>
@@ -178,7 +178,7 @@ export class AsignacionesComponent implements OnInit {
     this.api.asignar(this.entrenadorElegido, this.clienteElegido).subscribe({
       next: (a) => {
         this.guardando.set(false);
-        this.exito.set(`${a.clientName} ahora es alumno de ${a.trainerName}.`);
+        this.exito.set(`${a.clientName} ahora entrena con ${a.trainerName}.`);
         this.clienteElegido = null;
         this.refrescarEntrenadores();
         this.recargar();

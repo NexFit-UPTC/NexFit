@@ -1,5 +1,5 @@
 <app-auth-shell>
-  <h1 class="titulo">Elige tu establecimiento</h1>
+  <h1 class="titulo">Elige tu gimnasio</h1>
   <p class="nf-ayuda">Elige con cuál de tus gimnasios quieres operar ahora.</p>
 
   @if (error(); as mensaje) {
@@ -7,11 +7,11 @@
   }
 
   @if (cargando()) {
-    <p class="nf-ayuda" role="status">Cargando tus establecimientos…</p>
+    <p class="nf-ayuda" role="status">Cargando tus gimnasios…</p>
   } @else if (lista(); as items) {
     @if (items.length === 0) {
       <p class="nf-ayuda">
-        No tienes ningún establecimiento activo. Pídele a un Administrador de tu gimnasio que revise tu
+        No tienes ningún gimnasio activo. Pídele a un Administrador de tu gimnasio que revise tu
         afiliación.
       </p>
     } @else {

@@ -214,7 +214,7 @@ function sumarDias(fecha: string, dias: number): string {
           @if (cargando()) {
             <p class="nf-ayuda" role="status">Cargando…</p>
           } @else if (alumnos().length === 0 && !error()) {
-            <p class="nf-vacio">Aún no tienes alumnos asignados. Pídele al Administrador o al Staff que te asigne.</p>
+            <p class="nf-vacio">Aún no tienes alumnos asignados. Pídele al Administrador o a Recepción que te asigne.</p>
           } @else if (alumnos().length > 0) {
             <div class="barra">
               <label class="nf-ayuda" for="buscar-alumno">Buscar alumno</label>

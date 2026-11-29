@@ -362,8 +362,8 @@ const TAMANO_PAGINA = 20;
             </p>
             <button type="button" class="nf-boton" (click)="cerrarResultado()">Ya la copié</button>
           } @else {
-            <h2>Cliente afiliado</h2>
-            <p>{{ r.firstName }} {{ r.lastName }} ya tenía cuenta y quedó afiliado a este gimnasio.</p>
+            <h2>Afiliación registrada</h2>
+            <p>{{ r.firstName }} {{ r.lastName }} ya tenía cuenta y ahora tiene afiliación en este gimnasio.</p>
             <button type="button" class="nf-boton" (click)="cerrarResultado()">Cerrar</button>
           }
           @if (planContratado()) {
@@ -469,7 +469,7 @@ const TAMANO_PAGINA = 20;
               </div>
               <div class="paginacion">
                 <span class="nf-ayuda"
-                  >{{ p.totalElements }} clientes · página {{ p.page + 1 }} de {{ p.totalPages }}</span
+                  >{{ p.totalElements }} {{ p.totalElements === 1 ? 'cliente' : 'clientes' }} · página {{ p.page + 1 }} de {{ p.totalPages }}</span
                 >
                 <span class="acciones">
                   <button type="button" class="nf-boton-sec anterior" [disabled]="p.page === 0" (click)="irA(p.page - 1)">
@@ -733,7 +733,7 @@ const TAMANO_PAGINA = 20;
                 @if (creado(); as c) {
                   <div class="nf-alerta" role="alert">
                     <p>
-                      {{ f.firstName }} ya quedó afiliado, pero no se pudo contratar el plan: {{ errorContrato() }}
+                      {{ f.firstName }} ya tiene afiliación, pero no se pudo contratar el plan: {{ errorContrato() }}
                     </p>
                     @if (c.temporaryPassword) {
                       <p>

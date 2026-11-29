@@ -124,7 +124,7 @@ const VISTAS: { valor: Vista; etiqueta: string }[] = [
               <select name="planId" [(ngModel)]="f.planId">
                 <option [ngValue]="null">Selecciona…</option>
                 @for (p of planes(); track p.id) {
-                  <option [ngValue]="p.id">{{ p.name }} · {{ p.price | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} · {{ p.durationDays }} días</option>
+                  <option [ngValue]="p.id">{{ p.name }} · {{ p.price | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} · {{ p.durationDays }} {{ p.durationDays === 1 ? 'día' : 'días' }}</option>
                 }
               </select>
             </label>
