@@ -706,6 +706,7 @@ export class ClasesComponent implements OnInit {
   });
 
   private disparador: HTMLElement | null = null;
+  private primeraCarga = true;
 
   ngOnInit() {
     this.sedesApi.listar().subscribe((s) => this.sedes.set(s));
@@ -796,11 +797,30 @@ export class ClasesComponent implements OnInit {
           [...programadas, ...canceladas].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id - b.id)
         );
         this.cargando.set(false);
+        // Primera carga con la semana vacía: se abre en la primera semana que sí tenga clases (H08).
+        if (this.primeraCarga) {
+          this.primeraCarga = false;
+          if (programadas.length + canceladas.length === 0) this.saltarAPrimeraSemanaConClases();
+        }
       },
       error: () => {
         this.semana.set([]);
         this.error.set('No se pudo cargar la semana.');
         this.cargando.set(false);
+      }
+    });
+  }
+
+  private saltarAPrimeraSemanaConClases() {
+    const from = instanteEnZona(this.hoy(), '00:00', this.zona()).toISOString();
+    this.api.listar({ from, status: 'scheduled', page: 0, size: 1 }).subscribe({
+      next: (p) => {
+        const primera = p.content[0];
+        if (!primera) return;
+        const lunes = lunesDe(fechaEnZona(primera.startsAt, this.zona()));
+        if (lunes === this.lunes()) return;
+        this.lunes.set(lunes);
+        this.cargarSemana();
       }
     });
   }
@@ -911,6 +931,9 @@ export class ClasesComponent implements OnInit {
       next: () => {
         this.guardando.set(false);
         this.cerrarPanel();
+        // La vista salta a la semana de la clase guardada para que se vea que quedó (G07).
+        this.lunes.set(lunesDe(f.fecha));
+        this.aviso.set(`Clase «${f.name}» ${id === null ? 'programada' : 'actualizada'}.`);
         this.refrescar();
       },
       error: (e: HttpErrorResponse) => {

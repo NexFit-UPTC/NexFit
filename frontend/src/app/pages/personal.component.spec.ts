@@ -104,6 +104,8 @@ describe('PersonalComponent', () => {
     escribir('lastName', 'Mora');
     escribir('birthDate', '1998-03-04');
     escribir('email', 'ana@nexfit.test');
+    // El formulario nuevo no trae ningún rol marcado (G06): se elige Recepción salvo que el caso diga otra cosa.
+    marcar('staff', true);
   }
 
   const pestanas = () => Array.from(el().querySelectorAll<HTMLButtonElement>('.filtros button'));
@@ -215,6 +217,39 @@ describe('PersonalComponent', () => {
     el().querySelector<HTMLButtonElement>('[role="status"] button')!.click();
     fixture.detectChanges();
     expect(el().textContent).not.toContain('Temp-123-abc');
+  });
+
+  it('G06: sin ningún rol marcado no guarda, avisa «Elige al menos un rol» y no llama al API', async () => {
+    await cargar();
+    await abrirNuevo();
+    expect(el().querySelector<HTMLInputElement>('[name="staff"]')!.checked).toBe(false);
+    expect(el().querySelector<HTMLInputElement>('[name="trainer"]')!.checked).toBe(false);
+    llenarBasicos();
+    marcar('staff', false);
+    el().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await estabilizar();
+
+    http.expectNone({ method: 'POST', url: '/api/staff' });
+    expect(el().querySelector('.nf-error-campo')!.textContent).toContain('Elige al menos un rol');
+  });
+
+  it('G06: crear un entrenador después de una Recepción no hereda los roles', async () => {
+    await cargar();
+    await abrirNuevo();
+    llenarBasicos();
+    el().querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'POST', url: '/api/staff' }).flush({ userId: 30, memberId: 40, temporaryPassword: 'Temp-1' }, { status: 201, statusText: 'Created' });
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador]));
+    await estabilizar();
+
+    await abrirNuevo();
+    expect(el().querySelector<HTMLInputElement>('[name="staff"]')!.checked).toBe(false);
+    llenarBasicos();
+    marcar('staff', false);
+    marcar('trainer', true);
+    await estabilizar();
+    el().querySelector('form')!.dispatchEvent(new Event('submit'));
+    expect(http.expectOne({ method: 'POST', url: '/api/staff' }).request.body.roles).toEqual(['trainer']);
   });
 
   it('crear Entrenador: pide y envía los datos de entrenador', async () => {

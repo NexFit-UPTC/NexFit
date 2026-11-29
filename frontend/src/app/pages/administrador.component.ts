@@ -36,7 +36,8 @@ function vacio(): DatosAdministrador {
       <section class="nf-tarjeta">
         <h2>Administrador vigente</h2>
         <p class="nf-ayuda">
-          Revoca al Administrador actual sin reemplazarlo: el gimnasio queda sin Administrador
+          Cada gimnasio tiene un solo Administrador; asignar a otra persona reemplaza al actual.
+          Revoca al Administrador del gimnasio elegido sin reemplazarlo: el gimnasio queda sin Administrador
           (como uno recién creado) hasta que asignes a otra persona. Su sesión se cierra de inmediato.
         </p>
         @if (confirmandoRevocar()) {

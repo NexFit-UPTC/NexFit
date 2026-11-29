@@ -52,7 +52,8 @@ function vacio(): Formulario {
     lastName: '',
     birthDate: '',
     email: '',
-    staff: true,
+    // Sin rol marcado: quien crea el miembro elige a conciencia (antes Recepción venía marcada y se heredaba).
+    staff: false,
     trainer: false,
     specialty: '',
     certification: '',
@@ -604,9 +605,13 @@ export class PersonalComponent implements OnInit {
     const f = this.formulario();
     if (!f) return;
     const id = this.editandoId();
+    this.errorGeneral.set(null);
+    if (!f.staff && !f.trainer) {
+      this.errores.set({ roles: 'Elige al menos un rol' });
+      return;
+    }
     this.guardando.set(true);
     this.errores.set({});
-    this.errorGeneral.set(null);
     const roles = [...(f.staff ? ['staff' as const] : []), ...(f.trainer ? ['trainer' as const] : [])];
     const entrenador: CambiosPersonal = { roles };
     if (f.trainer) {
