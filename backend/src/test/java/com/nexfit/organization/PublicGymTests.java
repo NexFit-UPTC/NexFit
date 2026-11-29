@@ -88,6 +88,10 @@ class PublicGymTests {
     }
 
     private MvcResult one(long id) throws Exception {
+        return one(String.valueOf(id));
+    }
+
+    private MvcResult one(String id) throws Exception {
         return mvc.perform(get("/public/gyms/" + id)).andReturn();
     }
 
@@ -236,6 +240,27 @@ class PublicGymTests {
         assertThat(off.getResponse().getStatus()).isEqualTo(404);
         assertThat(missing.getResponse().getStatus()).isEqualTo(404);
         assertThat(body(off)).isEqualTo(body(missing));
+    }
+
+    // NEX-119 (CES-04): el 404 trae cuerpo de error estándar, igual para inexistente e inactivo.
+    @Test
+    void elDe404TraeElCuerpoDeErrorEstandarYNoDistingueInexistenteDeInactivo() throws Exception {
+        long inactive = gym("Cuerpo Inactivo", false);
+
+        for (MvcResult r : List.of(one(inactive), one(inactive + 1_000_000))) {
+            assertThat(r.getResponse().getStatus()).isEqualTo(404);
+            assertThat(r.getResponse().getContentType()).startsWith("application/json");
+            assertThat(body(r)).isEqualTo("{\"code\":\"NOT_FOUND\",\"message\":\"Gimnasio no encontrado\"}");
+            assertThat(body(r)).doesNotContain("Cuerpo Inactivo");
+        }
+    }
+
+    @Test
+    void unIdQueNoEsNumeroDa400ConCuerpoDeError() throws Exception {
+        MvcResult r = one("abc");
+
+        assertThat(r.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(r)).isEqualTo("{\"code\":\"BAD_REQUEST\",\"message\":\"El valor de «id» no es válido\"}");
     }
 
     // ---- criterio 3: nada de contacto, conteos, personal ni datos personales --------------------
