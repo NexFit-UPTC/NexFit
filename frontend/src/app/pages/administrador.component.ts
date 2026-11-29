@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import {
   DatosAdministrador,
   errorDeApi,
@@ -136,6 +137,7 @@ function vacio(): DatosAdministrador {
 })
 export class AdministradorComponent implements OnInit {
   private readonly api = inject(EstablecimientosService);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly establecimientos = signal<ResumenEstablecimiento[]>([]);
   protected readonly orgId = signal<number | null>(null);
@@ -154,7 +156,12 @@ export class AdministradorComponent implements OnInit {
 
   ngOnInit() {
     this.api.listar().subscribe({
-      next: (lista) => this.establecimientos.set(lista),
+      next: (lista) => {
+        this.establecimientos.set(lista);
+        // Desde «Asignar administrador» del panel del Master llega ?org=: solo se acepta si es uno de la lista.
+        const pedido = Number(this.ruta.snapshot.queryParamMap.get('org'));
+        if (Number.isInteger(pedido) && lista.some((e) => e.id === pedido)) this.elegir(pedido);
+      },
       error: () => this.errorGeneral.set('No se pudo cargar el listado de establecimientos.')
     });
   }

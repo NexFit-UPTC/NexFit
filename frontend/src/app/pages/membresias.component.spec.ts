@@ -196,4 +196,48 @@ describe('MembresiasComponent', () => {
     await estabilizar();
     expect(el().textContent).toContain('se solapa con ese período');
   });
+
+  describe('pestañas «Membresías | Pagos» (NEX-153)', () => {
+    const pagina = { items: [], total: 0, completedTotal: 0, page: 0, size: 20 };
+
+    it.each([['staff'], ['admin']])('el rol %s ve el título «Membresías y pagos» y las dos pestañas', async (rol) => {
+      montar([rol]);
+      await cargar();
+      expect(el().querySelector('h1')!.textContent).toContain('Membresías y pagos');
+      const pestanas = Array.from(el().querySelectorAll<HTMLButtonElement>('.pestanas button'));
+      expect(pestanas.map((p) => p.textContent!.trim())).toEqual(['Membresías', 'Pagos']);
+      expect(pestanas[0].getAttribute('aria-pressed')).toBe('true');
+      expect(el().querySelector('app-pagos')).toBeNull();
+    });
+
+    it('«Pagos» muestra los pagos dentro de la misma pantalla, sin segundo título principal', async () => {
+      montar(['staff']);
+      await cargar();
+      el().querySelector<HTMLButtonElement>('.pestana-pagos')!.click();
+      fixture.detectChanges();
+      http.expectOne((r) => r.url === '/api/payments' && r.params.get('page') === '0').flush(pagina);
+      await estabilizar();
+      expect(el().querySelector('app-pagos')).not.toBeNull();
+      expect(el().querySelectorAll('h1')).toHaveLength(1);
+      expect(el().querySelector('app-pagos h2')!.textContent).toContain('Pagos');
+      expect(el().querySelector('.pestana-pagos')!.getAttribute('aria-pressed')).toBe('true');
+      // La contratación es de la pestaña de membresías.
+      expect(boton('Contratar membresía')).toBeUndefined();
+      expect(el().querySelector('table')).toBeNull();
+    });
+
+    it('volver a «Membresías» recupera la lista y el botón de contratar', async () => {
+      montar(['staff']);
+      await cargar();
+      el().querySelector<HTMLButtonElement>('.pestana-pagos')!.click();
+      fixture.detectChanges();
+      http.expectOne((r) => r.url === '/api/payments').flush(pagina);
+      await estabilizar();
+      el().querySelector<HTMLButtonElement>('.pestana-membresias')!.click();
+      await estabilizar();
+      expect(el().querySelector('app-pagos')).toBeNull();
+      expect(boton('Contratar membresía')).toBeDefined();
+      expect(el().querySelectorAll('tbody tr')).toHaveLength(3);
+    });
+  });
 });

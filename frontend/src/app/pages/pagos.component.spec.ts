@@ -178,4 +178,32 @@ describe('PagosComponent', () => {
     await cargar([pago]);
     expect(el().querySelector('form')).toBeNull();
   });
+
+  describe('título al incrustarse (NEX-153)', () => {
+    const vacia = { items: [], total: 0, completedTotal: 0, page: 0, size: 20 };
+
+    async function incrustado(roles: string[]) {
+      document.cookie = 'XSRF-TOKEN=abc; path=/';
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      TestBed.inject(SessionService).roles.set(roles);
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(PagosComponent);
+      fixture.componentRef.setInput('embebido', true);
+      fixture.detectChanges();
+      http.expectOne((r) => r.url === '/api/payments').flush(vacia);
+      await estabilizar();
+    }
+
+    it('el Cliente sigue viendo «Mis pagos» en su perfil, sin segundo h1', async () => {
+      await incrustado(['client']);
+      expect(el().querySelector('h2')!.textContent).toContain('Mis pagos');
+      expect(el().querySelector('h1')).toBeNull();
+    });
+
+    it('Recepción y el Administrador lo ven como «Pagos» dentro de «Membresías y pagos»', async () => {
+      await incrustado(['staff']);
+      expect(el().querySelector('h2')!.textContent!.trim()).toBe('Pagos');
+      expect(el().querySelector('h1')).toBeNull();
+    });
+  });
 });

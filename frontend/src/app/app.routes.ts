@@ -33,7 +33,8 @@ export const routes: Routes = [
       { path: 'eps', loadComponent: () => import('./pages/eps.component').then((m) => m.EpsComponent), canActivate: [masterGuard] },
       { path: 'administrador', loadComponent: () => import('./pages/administrador.component').then((m) => m.AdministradorComponent), canActivate: [masterGuard] },
       { path: 'auditoria', loadComponent: () => import('./pages/auditoria.component').then((m) => m.AuditoriaComponent) },
-      { path: 'sedes', loadComponent: () => import('./pages/sedes.component').then((m) => m.SedesComponent), canActivate: [adminGuard] },
+      // «Planes y sedes» es una sola pantalla (mockup 22): la URL vieja redirige.
+      { path: 'sedes', redirectTo: 'planes', pathMatch: 'full' },
       { path: 'personal', loadComponent: () => import('./pages/personal.component').then((m) => m.PersonalComponent), canActivate: [adminGuard] },
       { path: 'planes', loadComponent: () => import('./pages/planes.component').then((m) => m.PlanesComponent), canActivate: [adminGuard] },
       { path: 'recepcion', loadComponent: () => import('./pages/recepcion.component').then((m) => m.RecepcionComponent), canActivate: [staffGuard] },
