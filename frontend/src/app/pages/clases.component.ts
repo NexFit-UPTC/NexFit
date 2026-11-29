@@ -167,10 +167,14 @@ function aInstante(local: string, finDeDia = false): string {
     }
     .semana {
       min-width: 720px;
+      table-layout: fixed;
     }
     .semana th,
     .semana td {
       vertical-align: top;
+    }
+    .semana thead th:first-child {
+      width: 72px;
     }
     .semana th[scope='row'] {
       width: 72px;
@@ -182,8 +186,6 @@ function aInstante(local: string, finDeDia = false): string {
       box-shadow: inset 0 -3px 0 var(--acento);
     }
     .semana td {
-      display: table-cell;
-      min-width: 112px;
       padding: var(--espacio-2);
     }
     .celda {
@@ -248,7 +250,7 @@ function aInstante(local: string, finDeDia = false): string {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--espacio-12);
     }
-    @media (max-width: 1000px) {
+    @media (max-width: 1280px) {
       .cuerpo.con-panel {
         grid-template-columns: minmax(0, 1fr);
       }

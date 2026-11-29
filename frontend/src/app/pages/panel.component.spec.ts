@@ -380,7 +380,18 @@ describe('PanelComponent · Master (mockup 23)', () => {
     ]);
     const bloque = el().querySelector('[aria-labelledby="titulo-auditoria"]')!.textContent!;
     expect(bloque).toContain('Administrador asignado');
-    expect(bloque).toContain('usuario n.º 7');
+    expect(bloque).toContain('Gimnasio n.º 2 · usuario n.º 7');
+  });
+
+  it('en la auditoría reciente no repite al usuario cuando la entidad es quien actúa', async () => {
+    await cargarMaster([
+      {
+        id: 10, organizationId: null, actorUserId: 1, eventType: 'LOGIN', entityType: 'user', entityId: 1,
+        occurredAt: '2026-11-07T15:40:00Z', ipAddress: null, metadata: {}
+      }
+    ]);
+    const detalle = el().querySelector('[aria-labelledby="titulo-auditoria"] .evento span')!.textContent!.trim();
+    expect(detalle).toBe('usuario n.º 1');
   });
 
   it('muestra un mensaje si no se pueden cargar las cifras', async () => {

@@ -13,6 +13,17 @@ type FiltroGimnasios = 'todos' | 'activos' | 'inactivos';
 /** Los eventos de plataforma no pertenecen a un gimnasio: se muestran en la zona por defecto de NexFit. */
 const ZONA_PLATAFORMA = 'America/Bogota';
 
+/** Nombre en español de la entidad de un evento; lo que no esté aquí se muestra tal cual lo manda el API. */
+const ENTIDADES: Record<string, string> = {
+  user: 'Usuario',
+  organization: 'Gimnasio',
+  membership: 'Membresía',
+  payment: 'Pago',
+  class: 'Clase',
+  booking: 'Reserva',
+  member: 'Miembro'
+};
+
 /**
  * Panel del Master (mockup 23, US-46): cifras de la plataforma, gimnasios, catálogo de EPS y auditoría reciente.
  * El Master no ve clientes ni personal. GET /establishments no trae al Administrador de cada gimnasio, así que la
@@ -514,9 +525,12 @@ export class PanelPlataformaComponent implements OnInit {
 
   /** La auditoría trae `actorUserId`, no el nombre: se muestra el número, sin consultar a otras personas. */
   protected detalle(e: EventoAuditoria): string {
-    const objeto = e.entityType ? `${e.entityType} n.º ${e.entityId ?? '—'}` : 'Sin entidad';
     const actor = e.actorUserId ? `usuario n.º ${e.actorUserId}` : 'sistema';
-    return `${objeto} · ${actor}`;
+    const nombre = e.entityType ? (ENTIDADES[e.entityType] ?? e.entityType) : null;
+    // Si la entidad es la propia persona que actúa (p. ej. un inicio de sesión), no se repite.
+    const esElActor = e.entityType === 'user' && e.entityId === e.actorUserId;
+    if (!nombre || esElActor) return actor;
+    return `${nombre} n.º ${e.entityId ?? '—'} · ${actor}`;
   }
 
   protected fecha(iso: string): string {
