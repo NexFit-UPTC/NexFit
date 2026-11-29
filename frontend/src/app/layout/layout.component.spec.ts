@@ -32,14 +32,35 @@ describe('menuParaRoles (menú lateral por rol)', () => {
   it('el Administrador ve su panel y un grupo Configuración con Auditoría y Apariencia', () => {
     const grupos = menuParaRoles(['admin']);
     expect(grupos[0].opciones.map((o) => o.titulo)).toEqual([
-      'Panel', 'Personal y roles', 'Clases y horarios', 'Equipos', 'Planes y sedes'
+      'Panel', 'Personal y roles', 'Clases y horarios', 'Equipos', 'Membresías y pagos', 'Planes y sedes'
     ]);
     expect(grupos[1].titulo).toBe('Configuración');
     expect(grupos[1].opciones.map((o) => o.titulo)).toEqual(['Auditoría', 'Apariencia']);
   });
 
-  it('el Administrador no tiene «Clientes» en el menú (pendiente de NEX-153)', () => {
+  it('el Administrador no tiene «Clientes» en el menú: /clientes es solo de Recepción (NEX-153)', () => {
     expect(titulos(['admin'])).not.toContain('Clientes');
+    expect(rutas(['admin'])).not.toContain('/clientes');
+  });
+
+  it('el Administrador abre «Membresías y pagos» y «Planes y sedes» en una sola ruta cada una (NEX-153)', () => {
+    expect(rutas(['admin'])).toEqual([
+      '/panel', '/personal', '/clases', '/equipos', '/membresias', '/planes', '/auditoria', '/apariencia'
+    ]);
+    expect(rutas(['admin'])).not.toContain('/sedes');
+    expect(rutas(['admin'])).not.toContain('/pagos');
+  });
+
+  it('el menú de Recepción y el del Master no cambian con la pantalla del Administrador (NEX-153)', () => {
+    expect(rutas(['staff'])).toEqual(['/recepcion', '/clientes', '/membresias', '/clases', '/equipos']);
+    expect(rutas(['master'])).toEqual(['/panel', '/establecimientos', '/eps', '/auditoria']);
+  });
+
+  it('un Administrador que también es Recepción ve cada ruta una sola vez (NEX-153)', () => {
+    const todas = rutas(['admin', 'staff']);
+    expect(new Set(todas).size).toBe(todas.length);
+    expect(todas).toContain('/recepcion');
+    expect(todas).toContain('/membresias');
   });
 
   it('el Master ve Plataforma, Gimnasios, Catálogo de EPS y Auditoría', () => {

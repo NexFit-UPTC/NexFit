@@ -39,4 +39,14 @@ describe('PersonalService', () => {
     expect(resultado.map((t) => t.memberId)).toEqual([1, 3]);
     http.verify();
   });
+
+  it('restablecerContrasena hace POST a /auth/users/{userId}/password-reset y devuelve la temporal', () => {
+    let clave = '';
+    service.restablecerContrasena(21).subscribe((r) => (clave = r.temporaryPassword));
+    const req = http.expectOne({ method: 'POST', url: '/api/auth/users/21/password-reset' });
+    expect(req.request.body).toEqual({});
+    req.flush({ temporaryPassword: 'Temp-123-abc' });
+    expect(clave).toBe('Temp-123-abc');
+    http.verify();
+  });
 });

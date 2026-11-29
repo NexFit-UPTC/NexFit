@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SessionService } from '../core/session.service';
 import { PersonalComponent } from './personal.component';
 
 const entrenador = {
@@ -16,7 +17,7 @@ const entrenador = {
   roles: ['trainer'],
   trainerProfile: { specialty: 'Crossfit', certification: null, hireDate: '2025-01-10' }
 };
-const staff = {
+const recepcion = {
   ...entrenador,
   memberId: 12,
   userId: 22,
@@ -24,19 +25,29 @@ const staff = {
   lastName: 'Gómez',
   email: 'pedro@nexfit.test',
   active: false,
-  roles: ['admin', 'staff'],
+  roles: ['staff'],
+  trainerProfile: null
+};
+const administrador = {
+  ...entrenador,
+  memberId: 13,
+  userId: 23,
+  firstName: 'Paula',
+  lastName: 'Méndez',
+  email: 'paula@nexfit.test',
+  roles: ['admin'],
   trainerProfile: null
 };
 
 const pagina = (content: object[], extra: object = {}) => ({
   content,
   page: 0,
-  size: 20,
+  size: 50,
   totalElements: content.length,
   totalPages: content.length ? 1 : 0,
   ...extra
 });
-const LISTA = '/api/staff?page=0&size=20';
+const LISTA = '/api/staff?page=0&size=50';
 
 describe('PersonalComponent', () => {
   let fixture: ComponentFixture<PersonalComponent>;
@@ -45,6 +56,7 @@ describe('PersonalComponent', () => {
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.inject(SessionService).establecimiento.set({ organizationId: 1, name: 'Iron Valle' });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PersonalComponent);
     fixture.detectChanges();
@@ -54,17 +66,24 @@ describe('PersonalComponent', () => {
   });
 
   const el = () => fixture.nativeElement as HTMLElement;
-
-  async function cargar(cuerpo: object[] = [entrenador, staff]) {
-    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina(cuerpo));
+  async function estabilizar() {
     await fixture.whenStable();
     fixture.detectChanges();
   }
 
+  async function cargar(cuerpo: object[] = [entrenador, recepcion]) {
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina(cuerpo));
+    await estabilizar();
+  }
+
   async function abrirNuevo() {
-    el().querySelector<HTMLButtonElement>('button')!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    el().querySelector<HTMLButtonElement>('.nf-cabecera button')!.click();
+    await estabilizar();
+  }
+
+  async function abrirEditar(indice = 0) {
+    el().querySelectorAll<HTMLButtonElement>('button.editar')[indice].click();
+    await estabilizar();
   }
 
   function escribir(nombre: string, valor: string) {
@@ -87,15 +106,29 @@ describe('PersonalComponent', () => {
     escribir('email', 'ana@nexfit.test');
   }
 
-  it('lista el personal con roles en español y estado', async () => {
-    await cargar();
+  const pestanas = () => Array.from(el().querySelectorAll<HTMLButtonElement>('.filtros button'));
+
+  it('lista el personal con roles en español, estado y el total en el encabezado', async () => {
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador, recepcion, administrador], { totalElements: 18 }));
+    await estabilizar();
     const filas = el().querySelectorAll('tbody tr');
-    expect(filas).toHaveLength(2);
+    expect(filas).toHaveLength(3);
     expect(filas[0].textContent).toContain('Laura Ríos');
+    expect(filas[0].textContent).toContain('laura@nexfit.test');
     expect(filas[0].textContent).toContain('Entrenador');
     expect(filas[0].textContent).toContain('Activo');
-    expect(filas[1].textContent).toContain('Administrador, Staff');
+    expect(filas[1].textContent).toContain('Recepción');
     expect(filas[1].textContent).toContain('Inactivo');
+    expect(filas[2].textContent).toContain('Administrador');
+    expect(el().querySelector('h1')!.textContent).toContain('Personal y roles');
+    expect(el().textContent).toContain('Iron Valle · 18 personas en el personal');
+  });
+
+  it('la tabla tiene encabezados de columna y una leyenda para lectores de pantalla', async () => {
+    await cargar();
+    const encabezados = Array.from(el().querySelectorAll('th')).map((t) => t.getAttribute('scope'));
+    expect(encabezados).toEqual(['col', 'col', 'col', 'col']);
+    expect(el().querySelector('caption')!.textContent).toContain('Personal del gimnasio');
   });
 
   it('sin personal muestra el aviso', async () => {
@@ -105,14 +138,60 @@ describe('PersonalComponent', () => {
 
   it('si el listado falla, muestra el error', async () => {
     http.expectOne(LISTA).flush(null, { status: 500, statusText: 'x' });
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await estabilizar();
     expect(el().querySelector('[role="alert"]')?.textContent).toContain('No se pudo cargar');
   });
 
-  it('crear Staff: POST con los roles y muestra la contraseña temporal una sola vez', async () => {
+  it('las pestañas Entrenadores y Recepción filtran en el servidor con el rol', async () => {
+    await cargar();
+    expect(pestanas().map((b) => b.textContent!.trim())).toEqual(['Todos', 'Entrenadores', 'Recepción', 'Inactivos']);
+    pestanas()[1].click();
+    http.expectOne({ method: 'GET', url: '/api/staff?page=0&size=50&role=trainer' }).flush(pagina([entrenador]));
+    await estabilizar();
+    expect(el().querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(pestanas()[1].getAttribute('aria-pressed')).toBe('true');
+
+    pestanas()[2].click();
+    http.expectOne({ method: 'GET', url: '/api/staff?page=0&size=50&role=staff' }).flush(pagina([recepcion]));
+    await estabilizar();
+    expect(el().querySelector('tbody')!.textContent).toContain('Pedro Gómez');
+
+    pestanas()[0].click();
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador, recepcion]));
+    await estabilizar();
+    expect(el().querySelectorAll('tbody tr')).toHaveLength(2);
+  });
+
+  it('«Inactivos» filtra en el front sin volver a pedir la lista y no avisa si cabe en una página', async () => {
+    await cargar();
+    pestanas()[3].click();
+    await estabilizar();
+    http.expectNone({ method: 'GET', url: '/api/staff?page=0&size=50&role=trainer' });
+    const filas = el().querySelectorAll('tbody tr');
+    expect(filas).toHaveLength(1);
+    expect(filas[0].textContent).toContain('Pedro Gómez');
+    expect(el().querySelector('[role="note"]')).toBeNull();
+  });
+
+  it('«Inactivos» avisa que revisa solo la página cargada cuando hay más de una', async () => {
+    http.expectOne(LISTA).flush(pagina([entrenador, recepcion], { totalElements: 80, totalPages: 2 }));
+    await estabilizar();
+    pestanas()[3].click();
+    await estabilizar();
+    expect(el().querySelector('[role="note"]')!.textContent).toContain('solo las 2 personas de esta página');
+  });
+
+  it('«Inactivos» sin nadie inactivo lo dice', async () => {
+    await cargar([entrenador]);
+    pestanas()[3].click();
+    await estabilizar();
+    expect(el().textContent).toContain('Nadie está inactivo en esta página.');
+  });
+
+  it('crear Recepción: POST con los roles y muestra la contraseña temporal una sola vez', async () => {
     await cargar();
     await abrirNuevo();
+    expect(el().querySelector('#titulo-panel')!.textContent).toContain('Nuevo miembro del personal');
     llenarBasicos();
     el().querySelector('form')!.dispatchEvent(new Event('submit'));
 
@@ -129,8 +208,7 @@ describe('PersonalComponent', () => {
     expect(req.request.body.specialty).toBeUndefined();
     req.flush({ userId: 30, memberId: 40, temporaryPassword: 'Temp-123-abc' }, { status: 201, statusText: 'Created' });
     http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador]));
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await estabilizar();
     expect(el().querySelector('[role="status"]')?.textContent).toContain('Temp-123-abc');
     expect(el().querySelector('form')).toBeNull();
 
@@ -145,8 +223,7 @@ describe('PersonalComponent', () => {
     llenarBasicos();
     marcar('staff', false);
     marcar('trainer', true);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await estabilizar();
     escribir('specialty', 'Yoga');
     escribir('hireDate', '2026-02-01');
     el().querySelector('form')!.dispatchEvent(new Event('submit'));
@@ -163,15 +240,9 @@ describe('PersonalComponent', () => {
     await abrirNuevo();
     llenarBasicos();
     el().querySelector('form')!.dispatchEvent(new Event('submit'));
-    http.expectOne({ method: 'POST', url: '/api/staff' }).flush({
-      userId: 30,
-      memberId: 41,
-      firstName: 'Ana',
-      lastName: 'Mora'
-    });
+    http.expectOne({ method: 'POST', url: '/api/staff' }).flush({ userId: 30, memberId: 41, firstName: 'Ana', lastName: 'Mora' });
     http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([]));
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await estabilizar();
     expect(el().querySelector('[role="status"]')?.textContent).toContain('ya existía');
     expect(el().querySelector('code')).toBeNull();
   });
@@ -185,13 +256,27 @@ describe('PersonalComponent', () => {
       { code: 'VALIDATION_ERROR', field: 'birthDate', message: 'La persona debe ser mayor de 18 años' },
       { status: 400, statusText: 'Bad Request' }
     );
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await estabilizar();
     expect(el().querySelector('form')).not.toBeNull();
     expect(el().querySelector('form [role="alert"]')?.textContent).toContain('mayor de 18');
   });
 
-  it('un 409 sin campo (RN-04, correo ya usado…) se muestra como mensaje general', async () => {
+  it('un 409 con campo se muestra junto a ese campo', async () => {
+    await cargar();
+    await abrirNuevo();
+    llenarBasicos();
+    el().querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'POST', url: '/api/staff' }).flush(
+      { code: 'EMAIL_TAKEN', field: 'email', message: 'Ya hay una cuenta con este correo' },
+      { status: 409, statusText: 'Conflict' }
+    );
+    await estabilizar();
+    const campo = el().querySelector('[name="email"]')!.closest('label')!;
+    expect(campo.nextElementSibling!.textContent).toContain('Ya hay una cuenta con este correo');
+    expect(el().querySelector('form .nf-alerta')).toBeNull();
+  });
+
+  it('un 409 sin campo (la persona ya es miembro…) se muestra como alerta del formulario', async () => {
     await cargar();
     await abrirNuevo();
     llenarBasicos();
@@ -200,18 +285,19 @@ describe('PersonalComponent', () => {
       { message: 'La persona ya es miembro de este gimnasio' },
       { status: 409, statusText: 'Conflict' }
     );
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(el().querySelector('form [role="alert"]')?.textContent).toContain('ya es miembro');
+    await estabilizar();
+    expect(el().querySelector('form .nf-alerta[role="alert"]')?.textContent).toContain('ya es miembro');
   });
 
-  it('editar roles: precarga, no pide datos personales y hace PATCH con los roles', async () => {
+  it('editar: abre el panel con los datos, no pide datos personales y hace PATCH con los roles', async () => {
     await cargar();
-    el().querySelector<HTMLButtonElement>('button.editar')!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await abrirEditar(0);
+    const panel = el().querySelector('aside')!;
+    expect(panel.getAttribute('role')).toBe('dialog');
+    expect(panel.querySelector('#titulo-panel')!.textContent).toContain('Laura Ríos');
     expect(el().querySelector('[name="documentNumber"]')).toBeNull();
     expect(el().querySelector<HTMLInputElement>('[name="specialty"]')!.value).toBe('Crossfit');
+    expect(panel.textContent).toContain('Solo uno por gimnasio. Lo asigna el Master.');
 
     marcar('staff', true);
     fixture.detectChanges();
@@ -220,66 +306,132 @@ describe('PersonalComponent', () => {
     expect(req.request.body).toMatchObject({ roles: ['staff', 'trainer'], specialty: 'Crossfit', hireDate: '2025-01-10' });
     req.flush(entrenador);
     http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador]));
+    await estabilizar();
+    expect(el().querySelector('aside')).toBeNull();
   });
 
-  it('desactivar usa POST /deactivate y activar usa POST /activate', async () => {
-    await cargar();
-    const botones = el().querySelectorAll<HTMLButtonElement>('button.alternar');
-    expect(botones[0].textContent).toContain('Desactivar');
-    expect(botones[1].textContent).toContain('Activar');
+  it('el rol Administrador no se edita: el panel queda en solo lectura, sin Guardar ni Desactivar', async () => {
+    await cargar([entrenador, administrador]);
+    await abrirEditar(1);
+    const panel = el().querySelector('aside')!;
+    expect(panel.textContent).toContain('lo asigna el Master');
+    expect(panel.querySelector('form')).toBeNull();
+    expect(panel.querySelector('button.alternar')).toBeNull();
+    expect(panel.querySelector('button.clave')).toBeNull();
+    expect(panel.textContent).not.toContain('Guardar');
+    expect(panel.textContent).toContain('Administrador');
+  });
 
-    botones[0].click();
-    http.expectOne({ method: 'POST', url: '/api/staff/11/deactivate' }).flush({ ...entrenador, active: false });
-    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([{ ...entrenador, active: false }, staff]));
-    await fixture.whenStable();
+  it('el panel recibe el foco al abrirse, Escape lo cierra y el foco vuelve al botón Editar', async () => {
+    await cargar();
+    const boton = el().querySelectorAll<HTMLButtonElement>('button.editar')[0];
+    boton.focus();
+    boton.click();
+    await estabilizar();
     fixture.detectChanges();
+    expect(document.activeElement).toBe(el().querySelector('aside'));
 
-    el().querySelectorAll<HTMLButtonElement>('button.alternar')[1].click();
-    http.expectOne({ method: 'POST', url: '/api/staff/12/activate' }).flush({ ...staff, active: true });
-    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([]));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await estabilizar();
+    expect(el().querySelector('aside')).toBeNull();
+    expect(document.activeElement).toBe(boton);
   });
 
-  it('si activar/desactivar falla, muestra el mensaje de la API', async () => {
+  it('el botón Cerrar tiene nombre accesible y cierra el panel', async () => {
     await cargar();
-    el().querySelector<HTMLButtonElement>('button.alternar')!.click();
+    await abrirEditar(0);
+    const cerrar = el().querySelector<HTMLButtonElement>('button[aria-label="Cerrar el panel"]')!;
+    cerrar.click();
+    fixture.detectChanges();
+    expect(el().querySelector('aside')).toBeNull();
+  });
+
+  it('desactivar y activar desde el panel usan POST /deactivate y /activate', async () => {
+    await cargar();
+    await abrirEditar(0);
+    const desactivar = el().querySelector<HTMLButtonElement>('aside button.alternar')!;
+    expect(desactivar.textContent).toContain('Desactivar');
+    desactivar.click();
+    http.expectOne({ method: 'POST', url: '/api/staff/11/deactivate' }).flush({ ...entrenador, active: false });
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([{ ...entrenador, active: false }, recepcion]));
+    await estabilizar();
+    // El panel sigue abierto y ya muestra el estado nuevo.
+    expect(el().querySelector('aside button.alternar')!.textContent).toContain('Activar');
+    el().querySelector<HTMLButtonElement>('aside button.alternar')!.click();
+    http.expectOne({ method: 'POST', url: '/api/staff/11/activate' }).flush({ ...entrenador, active: true });
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador, recepcion]));
+  });
+
+  it('si activar o desactivar falla, muestra el mensaje de la API en el panel', async () => {
+    await cargar();
+    await abrirEditar(0);
+    el().querySelector<HTMLButtonElement>('aside button.alternar')!.click();
     http.expectOne({ method: 'POST', url: '/api/staff/11/deactivate' }).flush(
       { message: 'Miembro no encontrado' },
       { status: 404, statusText: 'Not Found' }
     );
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(el().querySelector('[role="alert"]')?.textContent).toContain('Miembro no encontrado');
+    await estabilizar();
+    expect(el().querySelector('aside [role="alert"]')?.textContent).toContain('Miembro no encontrado');
   });
 
-  it('pagina el personal: muestra el total y pide la página siguiente', async () => {
-    http
-      .expectOne({ method: 'GET', url: LISTA })
-      .flush(pagina([entrenador, staff], { totalElements: 45, totalPages: 3 }));
-    await fixture.whenStable();
+  it('«Contraseña temporal» pide confirmar, llama a password-reset y la muestra una sola vez', async () => {
+    await cargar();
+    await abrirEditar(0);
+    el().querySelector<HTMLButtonElement>('aside button.clave')!.click();
     fixture.detectChanges();
-    expect(el().textContent).toContain('45 personas · página 1 de 3');
+    http.expectNone({ method: 'POST', url: '/api/auth/users/21/password-reset' });
+    el().querySelector<HTMLButtonElement>('aside button.confirmar-clave')!.click();
+    http.expectOne({ method: 'POST', url: '/api/auth/users/21/password-reset' }).flush({ temporaryPassword: 'Nueva-Temp-9' });
+    await estabilizar();
+    expect(el().querySelector('aside [role="status"]')!.textContent).toContain('Nueva-Temp-9');
+    expect(el().querySelector('aside [role="status"]')!.textContent).toContain('Laura Ríos');
+
+    el().querySelector<HTMLButtonElement>('aside [role="status"] button')!.click();
+    fixture.detectChanges();
+    expect(el().textContent).not.toContain('Nueva-Temp-9');
+  });
+
+  it('si el API rechaza la contraseña temporal (403), lo muestra en el panel', async () => {
+    await cargar();
+    await abrirEditar(0);
+    el().querySelector<HTMLButtonElement>('aside button.clave')!.click();
+    fixture.detectChanges();
+    el().querySelector<HTMLButtonElement>('aside button.confirmar-clave')!.click();
+    http.expectOne({ method: 'POST', url: '/api/auth/users/21/password-reset' }).flush(
+      { message: 'Solo el Master puede restablecer a quien está en varios gimnasios' },
+      { status: 403, statusText: 'Forbidden' }
+    );
+    await estabilizar();
+    expect(el().querySelector('aside [role="alert"]')!.textContent).toContain('Solo el Master');
+    expect(el().textContent).not.toContain('Nueva-Temp');
+  });
+
+  it('pagina el personal de a 50: muestra el total y pide la página siguiente', async () => {
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador, recepcion], { totalElements: 120, totalPages: 3 }));
+    await estabilizar();
+    expect(el().textContent).toContain('120 personas · página 1 de 3');
     el().querySelector<HTMLButtonElement>('button.siguiente')!.click();
     http
-      .expectOne({ method: 'GET', url: '/api/staff?page=1&size=20' })
-      .flush(pagina([staff], { page: 1, totalElements: 45, totalPages: 3 }));
-    await fixture.whenStable();
-    fixture.detectChanges();
+      .expectOne({ method: 'GET', url: '/api/staff?page=1&size=50' })
+      .flush(pagina([recepcion], { page: 1, totalElements: 120, totalPages: 3 }));
+    await estabilizar();
     expect(el().textContent).toContain('página 2 de 3');
   });
 
+  it('con una sola página no muestra la paginación', async () => {
+    await cargar();
+    expect(el().querySelector('app-paginacion')).toBeNull();
+  });
+
   it('si la página actual queda vacía retrocede a la última que existe', async () => {
-    http
-      .expectOne({ method: 'GET', url: LISTA })
-      .flush(pagina([entrenador], { totalElements: 21, totalPages: 2 }));
-    await fixture.whenStable();
-    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador], { totalElements: 51, totalPages: 2 }));
+    await estabilizar();
     el().querySelector<HTMLButtonElement>('button.siguiente')!.click();
     http
-      .expectOne({ method: 'GET', url: '/api/staff?page=1&size=20' })
-      .flush(pagina([], { page: 1, totalElements: 20, totalPages: 1 }));
-    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador], { totalElements: 20, totalPages: 1 }));
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(el().textContent).toContain('página 1 de 1');
+      .expectOne({ method: 'GET', url: '/api/staff?page=1&size=50' })
+      .flush(pagina([], { page: 1, totalElements: 50, totalPages: 1 }));
+    http.expectOne({ method: 'GET', url: LISTA }).flush(pagina([entrenador], { totalElements: 50, totalPages: 1 }));
+    await estabilizar();
+    expect(el().querySelectorAll('tbody tr')).toHaveLength(1);
   });
 });
