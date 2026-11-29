@@ -1,10 +1,11 @@
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, computed, DestroyRef, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Ejercicio, EjerciciosService } from '../core/ejercicios.service';
 import { EntrenamientosService } from '../core/entrenamientos.service';
 import { imagenEjercicio } from '../core/imagenes';
-import { Rutina, RutinasService } from '../core/rutinas.service';
+import { SessionService } from '../core/session.service';
+import { EjercicioDeRutina, Rutina, RutinasService } from '../core/rutinas.service';
 
 function reloj(segundos: number): string {
   const s = Math.max(0, Math.floor(segundos));
@@ -12,8 +13,23 @@ function reloj(segundos: number): string {
 }
 
 /**
- * Entrenando (mockup 09): cronómetro y descanso en el front, imagen y descripción de cada ejercicio, y al terminar
- * un POST /workouts con los ejercicios marcados. Las descripciones se piden una sola vez por ejercicio al cargar.
+ * Cardio y movilidad no tienen repeticiones con sentido y el modelo no guarda su duración (solo series, repeticiones
+ * y descanso), así que se muestran solo las series. La regla es el grupo muscular del ejercicio, no la categoría de la
+ * rutina: una rutina de cardio puede traer un crunch, y una de fuerza un estiramiento.
+ */
+export function sinRepeticiones(grupo: string | null): boolean {
+  const g = (grupo ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .toLowerCase();
+  return g === 'cardio' || g === 'movilidad';
+}
+
+/**
+ * Entrenando (mockup 09): cronómetro y descanso en el front, una serie a la vez, imagen y descripción de cada
+ * ejercicio, y al terminar un POST /workouts con los ejercicios completos (todas sus series). Las descripciones se
+ * piden una sola vez por ejercicio al cargar.
  */
 @Component({
   selector: 'app-entrenar',
@@ -45,11 +61,50 @@ function reloj(segundos: number): string {
       background: var(--fondo);
       border-radius: var(--radio);
     }
+    .serie-actual {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--espacio-2);
+    }
+    .serie-actual strong {
+      font-family: var(--fuente-titulo);
+      font-size: 1.5rem;
+    }
+    .series-pasos {
+      display: flex;
+      gap: var(--espacio-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .series-pasos li {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      border: 1px solid var(--borde);
+      border-radius: 50%;
+    }
+    .series-pasos li.hecho {
+      color: var(--sobre-acento);
+      background: var(--acento);
+      border-color: var(--acento);
+    }
+    .series-pasos li.actual {
+      border: 2px solid var(--texto);
+    }
     .datos-serie {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: var(--espacio-2);
       margin: 0;
+    }
+    .datos-serie.sin-repeticiones {
+      grid-template-columns: repeat(2, 1fr);
     }
     .datos-serie div {
       padding: var(--espacio-2);
@@ -76,10 +131,24 @@ function reloj(segundos: number): string {
       background: var(--acento);
       border-radius: 12px;
     }
+    .descanso p {
+      margin: 0;
+    }
+    .detalle-descanso {
+      display: block;
+      font-size: 0.875rem;
+    }
     .descanso strong {
       font-family: var(--fuente-titulo);
       font-size: 1.5rem;
       font-variant-numeric: tabular-nums;
+    }
+    .ya-hecho {
+      margin: 0;
+      padding: var(--espacio-2) var(--espacio-3);
+      font-weight: 600;
+      border: 1px solid var(--borde);
+      border-radius: 12px;
     }
     .navegacion {
       display: flex;
@@ -87,14 +156,11 @@ function reloj(segundos: number): string {
       flex-wrap: wrap;
     }
     .pendientes {
-      margin: 0;
+      margin: 0 0 var(--espacio-3);
       padding: 0;
       list-style: none;
       display: grid;
       gap: var(--espacio-1);
-    }
-    .pendientes {
-      margin-bottom: var(--espacio-3);
     }
     .pendientes strong,
     .pendientes .nf-ayuda {
@@ -135,6 +201,29 @@ function reloj(segundos: number): string {
       background: var(--acento);
       border-color: var(--acento);
     }
+    .velo {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: grid;
+      place-items: center;
+      padding: var(--espacio-3);
+      background: color-mix(in srgb, var(--texto) 55%, transparent);
+    }
+    .dialogo {
+      display: grid;
+      gap: var(--espacio-3);
+      width: min(100%, 440px);
+      padding: var(--espacio-4);
+      background: var(--superficie);
+      border: 1px solid var(--borde);
+      border-radius: var(--radio-grande);
+      box-shadow: var(--sombra);
+    }
+    .dialogo h2,
+    .dialogo p {
+      margin: 0;
+    }
     @media (max-width: 1100px) {
       .entrenando {
         grid-template-columns: minmax(0, 1fr);
@@ -148,10 +237,10 @@ function reloj(segundos: number): string {
           <p class="nf-eyebrow">Entrenando</p>
           <h1>{{ rutina()?.name ?? 'Tu rutina' }}</h1>
           @if (rutina()?.estimatedMinutes; as min) {
-            <p class="nf-ayuda">Estimado ≈ {{ min }}:00</p>
+            <p class="nf-ayuda">Estimado ≈ {{ min }} min</p>
           }
         </div>
-        <a class="nf-boton-sec" routerLink="/inicio">Salir</a>
+        <button #botonSalir type="button" class="nf-boton-sec" (click)="salir()">Salir</button>
       </div>
 
       @if (cargando()) {
@@ -173,7 +262,19 @@ function reloj(segundos: number): string {
           </div>
         </section>
       } @else if (rutina(); as r) {
-        @if (actual(); as e) {
+        @if (todosHechos()) {
+          <section class="nf-tarjeta" aria-labelledby="t-cierre">
+            <p class="nf-eyebrow">Rutina completa</p>
+            <h2 id="t-cierre">¡Terminaste todos los ejercicios!</h2>
+            <p>Llevas {{ relojTotal() }}. Guarda el entrenamiento para que cuente en tu racha y en tu meta semanal.</p>
+            @if (errorGuardar(); as g) {
+              <p class="nf-error-campo" role="alert">{{ g }}</p>
+            }
+            <div class="navegacion">
+              <button type="button" class="nf-boton" [disabled]="guardando()" (click)="terminar()">Guardar entrenamiento</button>
+            </div>
+          </section>
+        } @else if (actual(); as e) {
           <div class="entrenando">
             <section class="nf-tarjeta" aria-labelledby="t-ejercicio">
               <div class="tiempos">
@@ -188,25 +289,48 @@ function reloj(segundos: number): string {
               </p>
               <h2 id="t-ejercicio">{{ e.exerciseName }}</h2>
               <img class="ejercicio-imagen" [src]="imagen(e)" [alt]="'Ilustración de ' + e.exerciseName" />
-              <dl class="datos-serie">
+              <div class="serie-actual">
+                @if (ejercicioHecho(e)) {
+                  <strong>Ejercicio completo</strong>
+                } @else {
+                  <strong>Serie {{ serieActual(e) }} de {{ e.series }}</strong>
+                }
+                <ol class="series-pasos" [attr.aria-label]="seriesHechasDe(e) + ' de ' + e.series + ' series hechas'">
+                  @for (n of numerosDeSerie(e); track n) {
+                    <li [class.hecho]="n <= seriesHechasDe(e)" [class.actual]="n === serieActual(e) && !ejercicioHecho(e)">
+                      {{ n <= seriesHechasDe(e) ? '✓' : n }}
+                    </li>
+                  }
+                </ol>
+              </div>
+              <dl class="datos-serie" [class.sin-repeticiones]="sinReps(e)">
                 <div><dt>Series</dt><dd>{{ e.series }}</dd></div>
-                <div><dt>Repeticiones</dt><dd>{{ e.repetitions }}</dd></div>
+                @if (!sinReps(e)) {
+                  <div><dt>Repeticiones</dt><dd>{{ e.repetitions }}</dd></div>
+                }
                 <div><dt>Descanso</dt><dd>{{ e.restSeconds }} s</dd></div>
               </dl>
               @if (descanso() > 0) {
                 <div class="descanso" role="status">
-                  <span>Descansa antes de continuar</span>
-                  <strong>{{ descanso() }} s</strong>
-                  <button type="button" class="nf-boton-sec" (click)="saltarDescanso()">Saltar descanso</button>
+                  <p>
+                    <strong>Descansa o salta el descanso</strong>
+                    <span class="detalle-descanso">{{ descansoEtiqueta() }}</span>
+                  </p>
+                  <strong aria-hidden="true">{{ descanso() }} s</strong>
                 </div>
               }
               <h3>Cómo hacerlo</h3>
               <p>{{ descripcion(e.exerciseId) }}</p>
               <div class="navegacion">
                 <button type="button" class="nf-boton-sec" [disabled]="indice() === 0" (click)="ir(indice() - 1)">Anterior</button>
-                <button type="button" class="nf-boton" (click)="listoSiguiente()">
-                  {{ esUltimo() ? 'Listo' : 'Listo, siguiente' }}
-                </button>
+                <button type="button" class="nf-boton-sec" [disabled]="esUltimo()" (click)="ir(indice() + 1)">Siguiente</button>
+                @if (descanso() > 0) {
+                  <button type="button" class="nf-boton" (click)="saltarDescanso()">Saltar descanso</button>
+                } @else if (ejercicioHecho(e)) {
+                  <button type="button" class="nf-boton" disabled>Ejercicio ya hecho</button>
+                } @else {
+                  <button type="button" class="nf-boton" (click)="listo()">Listo: serie {{ serieActual(e) }}</button>
+                }
               </div>
             </section>
 
@@ -217,17 +341,17 @@ function reloj(segundos: number): string {
               </div>
               <ol class="pendientes">
                 @for (x of r.exercises; track x.id; let i = $index) {
-                  <li [class.hecho]="hechos().has(x.id)">
+                  <li [class.hecho]="ejercicioHecho(x)">
                     <button type="button" [attr.aria-current]="i === indice() ? 'step' : null" (click)="ir(i)">
-                      <span class="marca-hecho" aria-hidden="true">{{ hechos().has(x.id) ? '✓' : i + 1 }}</span>
+                      <span class="marca-hecho" aria-hidden="true">{{ ejercicioHecho(x) ? '✓' : i + 1 }}</span>
                       <span>
                         <strong>{{ x.exerciseName }}</strong>
                         <span class="nf-ayuda">
-                          {{ x.series }} × {{ x.repetitions }} · descanso {{ x.restSeconds }} s
+                          {{ resumen(x) }}
                           @if (x.muscleGroup) {
                             · {{ x.muscleGroup }}
                           }
-                          {{ hechos().has(x.id) ? '· listo' : '' }}
+                          {{ ejercicioHecho(x) ? '· listo' : seriesHechasDe(x) > 0 ? '· ' + seriesHechasDe(x) + ' de ' + x.series + ' series' : '' }}
                         </span>
                       </span>
                     </button>
@@ -241,8 +365,8 @@ function reloj(segundos: number): string {
                 Terminar entrenamiento
               </button>
               <p class="nf-ayuda">
-                {{ hechos().size === 0 ? 'Marca al menos un ejercicio para guardarlo. ' : '' }}Se guardan los ejercicios marcados y suma a tu racha
-                y a tu meta semanal.
+                {{ hechos().size === 0 ? 'Termina al menos un ejercicio para guardarlo. ' : '' }}Se guardan los ejercicios con todas sus
+                series hechas y suma a tu racha y a tu meta semanal.
               </p>
             </section>
           </div>
@@ -250,38 +374,81 @@ function reloj(segundos: number): string {
           <p class="nf-vacio">Esta rutina no tiene ejercicios.</p>
         }
       }
+
+      @if (confirmandoSalida()) {
+        <div class="velo">
+          <div
+            #dialogo
+            class="dialogo"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="t-salir"
+            aria-describedby="d-salir"
+            (keydown)="teclaEnDialogo($event)"
+          >
+            <h2 id="t-salir">¿Salir sin guardar?</h2>
+            <p id="d-salir">Si sales ahora pierdes lo que marcaste en este entrenamiento y no cuenta para tu racha.</p>
+            <div class="navegacion">
+              <button #seguir type="button" class="nf-boton" (click)="cerrarDialogo()">Seguir entrenando</button>
+              <button type="button" class="nf-boton-sec" (click)="salirSinGuardar()">Salir sin guardar</button>
+            </div>
+          </div>
+        </div>
+      }
     </section>
   `
 })
 export class EntrenarComponent implements OnInit {
   private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly rutinas = inject(RutinasService);
   private readonly ejercicios = inject(EjerciciosService);
   private readonly entrenamientos = inject(EntrenamientosService);
   private readonly destruir = inject(DestroyRef);
+  private readonly sesion = inject(SessionService);
+
+  private readonly botonSalir = viewChild<ElementRef<HTMLButtonElement>>('botonSalir');
+  private readonly botonSeguir = viewChild<ElementRef<HTMLButtonElement>>('seguir');
+  private readonly cajaDialogo = viewChild<ElementRef<HTMLElement>>('dialogo');
 
   protected readonly rutina = signal<Rutina | null>(null);
   protected readonly detalles = signal<Map<number, Ejercicio>>(new Map());
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly indice = signal(0);
-  protected readonly hechos = signal<Set<number>>(new Set());
+  /** Series terminadas por ejercicio de la rutina (id de routine_exercises). */
+  protected readonly progresoSeries = signal<Record<number, number>>({});
   protected readonly segundos = signal(0);
   protected readonly pausado = signal(false);
   protected readonly descanso = signal(0);
+  protected readonly descansoEtiqueta = signal('');
   protected readonly guardando = signal(false);
   protected readonly errorGuardar = signal<string | null>(null);
+  protected readonly confirmandoSalida = signal(false);
   protected readonly terminado = signal<{ hechos: number; total: number; duracion: string } | null>(null);
 
   protected readonly relojTotal = computed(() => reloj(this.segundos()));
   protected readonly actual = computed(() => this.rutina()?.exercises[this.indice()] ?? null);
   protected readonly esUltimo = computed(() => this.indice() >= (this.rutina()?.exercises.length ?? 1) - 1);
+  /** Ejercicios con todas sus series hechas. */
+  protected readonly hechos = computed(() => {
+    const progreso = this.progresoSeries();
+    return new Set((this.rutina()?.exercises ?? []).filter((e) => (progreso[e.id] ?? 0) >= e.series).map((e) => e.id));
+  });
+  protected readonly todosHechos = computed(() => {
+    const total = this.rutina()?.exercises.length ?? 0;
+    return total > 0 && this.hechos().size === total;
+  });
+  /** ¿Hay algo que perder al salir? Cualquier serie marcada, aunque su ejercicio no esté completo. */
+  private readonly hayProgreso = computed(() => Object.values(this.progresoSeries()).some((n) => n > 0));
 
   ngOnInit() {
     const id = Number(this.ruta.snapshot.paramMap.get('id'));
     const reloj$ = setInterval(() => {
-      if (!this.pausado() && !this.terminado()) this.segundos.update((s) => s + 1);
-      if (this.descanso() > 0) this.descanso.update((d) => d - 1);
+      // El cronómetro cuenta desde que la rutina cargó y se detiene en la pantalla de cierre.
+      const entrenando = !this.cargando() && this.rutina() !== null && !this.todosHechos() && !this.terminado();
+      if (!this.pausado() && entrenando) this.segundos.update((s) => s + 1);
+      if (this.descanso() > 0 && !this.pausado()) this.descanso.update((d) => d - 1);
     }, 1000);
     this.destruir.onDestroy(() => clearInterval(reloj$));
 
@@ -323,6 +490,33 @@ export class EntrenarComponent implements OnInit {
     return imagenEjercicio({ imageUrl: e.imageUrl ?? this.detalles().get(e.exerciseId)?.imageUrl ?? null, muscleGroup: e.muscleGroup });
   }
 
+  protected sinReps(e: EjercicioDeRutina): boolean {
+    return sinRepeticiones(e.muscleGroup);
+  }
+
+  /** «4 series · 10 repeticiones · descanso 90 s»; sin repeticiones en cardio y movilidad. */
+  protected resumen(e: EjercicioDeRutina): string {
+    const series = `${e.series} ${e.series === 1 ? 'serie' : 'series'}`;
+    return this.sinReps(e) ? `${series} · descanso ${e.restSeconds} s` : `${series} × ${e.repetitions} · descanso ${e.restSeconds} s`;
+  }
+
+  protected seriesHechasDe(e: EjercicioDeRutina): number {
+    return Math.min(this.progresoSeries()[e.id] ?? 0, e.series);
+  }
+
+  protected ejercicioHecho(e: EjercicioDeRutina): boolean {
+    return this.seriesHechasDe(e) >= e.series;
+  }
+
+  /** Número de la serie que toca hacer (1 a series). */
+  protected serieActual(e: EjercicioDeRutina): number {
+    return Math.min(this.seriesHechasDe(e) + 1, e.series);
+  }
+
+  protected numerosDeSerie(e: EjercicioDeRutina): number[] {
+    return Array.from({ length: e.series }, (_, i) => i + 1);
+  }
+
   protected alternarPausa() {
     this.pausado.update((p) => !p);
   }
@@ -331,28 +525,50 @@ export class EntrenarComponent implements OnInit {
     this.descanso.set(0);
   }
 
+  /** Cambiar de ejercicio no cancela el descanso: así no se puede esquivar yendo a otro ejercicio. */
   protected ir(i: number) {
     const total = this.rutina()?.exercises.length ?? 0;
     if (i < 0 || i >= total) return;
     this.indice.set(i);
-    this.descanso.set(0);
   }
 
-  protected listoSiguiente() {
+  /** Marca la serie en curso. No hace nada durante el descanso ni si el ejercicio ya está completo. */
+  protected listo() {
     const e = this.actual();
-    if (!e) return;
-    this.hechos.update((s) => new Set(s).add(e.id));
-    if (this.esUltimo()) {
+    if (!e || this.descanso() > 0 || this.ejercicioHecho(e) || this.terminado()) return;
+    const hechas = this.seriesHechasDe(e) + 1;
+    this.progresoSeries.update((p) => ({ ...p, [e.id]: hechas }));
+    if (hechas < e.series) {
+      this.descansoEtiqueta.set(`Entre series: sigue la serie ${hechas + 1} de ${e.series}`);
+      this.descanso.set(e.restSeconds);
+      return;
+    }
+    // Ejercicio completo: si era el último pendiente aparece el cierre; si no, pasa al siguiente pendiente.
+    if (this.todosHechos()) {
       this.descanso.set(0);
       return;
     }
-    this.indice.update((i) => i + 1);
-    this.descanso.set(e.restSeconds);
+    const siguiente = this.siguientePendiente(this.indice());
+    if (siguiente !== null) {
+      this.indice.set(siguiente);
+      this.descansoEtiqueta.set(`Entre ejercicios: sigue «${this.rutina()!.exercises[siguiente].exerciseName}»`);
+      this.descanso.set(e.restSeconds);
+    }
+  }
+
+  /** El primer ejercicio sin terminar después del actual; si no hay, el primero sin terminar desde el inicio. */
+  private siguientePendiente(desde: number): number | null {
+    const lista = this.rutina()?.exercises ?? [];
+    for (let k = 1; k <= lista.length; k++) {
+      const i = (desde + k) % lista.length;
+      if (!this.ejercicioHecho(lista[i])) return i;
+    }
+    return null;
   }
 
   protected terminar() {
     const r = this.rutina();
-    if (!r || this.hechos().size === 0 || this.guardando()) return;
+    if (!r || this.hechos().size === 0 || this.guardando() || this.terminado()) return;
     this.guardando.set(true);
     this.errorGuardar.set(null);
     this.entrenamientos.registrar(r.id, [...this.hechos()]).subscribe({
@@ -365,5 +581,83 @@ export class EntrenarComponent implements OnInit {
         this.guardando.set(false);
       }
     });
+  }
+
+  /** ¿Se perdería algo al irse? Series marcadas sin guardar, con la sesión viva (con la sesión vencida no hay cómo guardar). */
+  private readonly salidaConfirmada = signal(false);
+  private readonly hayQuePerder = computed(
+    () => this.hayProgreso() && !this.terminado() && this.sesion.estado() !== 'anonimo' && !this.salidaConfirmada()
+  );
+  private resolverSalida: ((puede: boolean) => void) | null = null;
+
+  /** Lo llama la ruta (entrenandoGuard) al salir por Atrás, el menú o un enlace. */
+  puedeSalir(): boolean | Promise<boolean> {
+    if (!this.hayQuePerder()) return true;
+    return new Promise<boolean>((resolver) => {
+      this.resolverSalida = resolver;
+      this.abrirDialogo();
+    });
+  }
+
+  /** Recargar o cerrar la pestaña también pierde el progreso: el navegador pregunta (no se puede personalizar su texto). */
+  @HostListener('window:beforeunload', ['$event'])
+  protected avisarAlRecargar(evento: BeforeUnloadEvent) {
+    if (this.hayQuePerder()) evento.preventDefault();
+  }
+
+  /** «Salir» pregunta solo si hay algo marcado y sin guardar. */
+  protected salir() {
+    if (!this.hayQuePerder()) {
+      void this.router.navigateByUrl('/inicio');
+      return;
+    }
+    this.abrirDialogo();
+  }
+
+  private abrirDialogo() {
+    this.confirmandoSalida.set(true);
+    // El foco entra al diálogo en la opción segura una vez que se pintó.
+    queueMicrotask(() => setTimeout(() => this.botonSeguir()?.nativeElement.focus()));
+  }
+
+  protected cerrarDialogo() {
+    this.confirmandoSalida.set(false);
+    this.resolverSalida?.(false);
+    this.resolverSalida = null;
+    setTimeout(() => this.botonSalir()?.nativeElement.focus());
+  }
+
+  protected salirSinGuardar() {
+    this.confirmandoSalida.set(false);
+    this.salidaConfirmada.set(true);
+    if (this.resolverSalida) {
+      // La salida ya estaba en marcha (Atrás, menú, enlace): solo se deja continuar.
+      this.resolverSalida(true);
+      this.resolverSalida = null;
+      return;
+    }
+    void this.router.navigateByUrl('/inicio');
+  }
+
+  /** Escape cierra; Tab y Mayús+Tab dan la vuelta dentro del diálogo para que el foco no se escape a la página. */
+  protected teclaEnDialogo(evento: KeyboardEvent) {
+    if (evento.key === 'Escape') {
+      evento.preventDefault();
+      this.cerrarDialogo();
+      return;
+    }
+    if (evento.key !== 'Tab') return;
+    const enfocables = Array.from(this.cajaDialogo()?.nativeElement.querySelectorAll<HTMLElement>('button:not([disabled])') ?? []);
+    if (enfocables.length === 0) return;
+    const primero = enfocables[0];
+    const ultimo = enfocables[enfocables.length - 1];
+    const activo = document.activeElement;
+    if (evento.shiftKey && activo === primero) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && activo === ultimo) {
+      evento.preventDefault();
+      primero.focus();
+    }
   }
 }

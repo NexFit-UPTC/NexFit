@@ -203,7 +203,7 @@ describe('PlanesComponent · «Planes y sedes» (mockup 22)', () => {
   });
 
   it('la URL vieja /sedes redirige a /planes y /planes sigue siendo solo del Administrador', () => {
-    const hijos = routes.find((r) => r.component !== undefined && r.children)!.children!;
+    const hijos = routes.find((r) => r.component !== undefined && r.children?.some((c) => c.path === 'planes'))!.children!;
     const sedes = hijos.find((r) => r.path === 'sedes')!;
     expect(sedes.redirectTo).toBe('planes');
     expect(sedes.pathMatch).toBe('full');

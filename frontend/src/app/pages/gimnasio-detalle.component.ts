@@ -18,7 +18,6 @@ type Estado = 'cargando' | 'listo' | 'no-encontrado' | 'error';
         <div class="acciones">
           <a class="nf-boton-sec" routerLink="/">Todos los gimnasios</a>
           <a class="nf-boton-sec" routerLink="/login">Iniciar sesión</a>
-          <a class="nf-boton" routerLink="/registro">Crear cuenta</a>
         </div>
       </header>
 
@@ -53,8 +52,8 @@ type Estado = 'cargando' | 'listo' | 'no-encontrado' | 'error';
                   </p>
                 </div>
                 <div class="portada-acciones">
-                  <a class="nf-boton-sec enlace" routerLink="/registro">Crear cuenta</a>
-                  <a class="nf-boton enlace" routerLink="/login" [queryParams]="{ gimnasio: g.id }">Ingresar al gimnasio</a>
+                  <a class="nf-boton enlace" routerLink="/login" [queryParams]="{ gimnasio: g.id }">Ingresar</a>
+                  <a class="enlace" routerLink="/registro">¿No tienes cuenta? Créala</a>
                 </div>
               </section>
 

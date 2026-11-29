@@ -4,12 +4,14 @@ import { adminGuard } from './core/admin.guard';
 import { gestionGuard } from './core/personal-gestion.guard';
 import { asignacionesGuard, clienteGuard, entrenadorGuard, rutinasGuard } from './core/asignaciones.guard';
 import { destinoPorRol } from './core/destino-por-rol';
+import { entrenandoGuard } from './core/entrenando.guard';
 import { inicioGuard } from './core/inicio.guard';
 import { equiposGuard } from './core/equipos.guard';
 import { panelGuard } from './core/panel.guard';
 import { SessionService } from './core/session.service';
 import { masterGuard } from './core/master.guard';
 import { sessionGuard } from './core/session.guard';
+import { sinGimnasioGuard } from './core/sin-gimnasio.guard';
 import { staffGuard } from './core/staff.guard';
 import { LayoutComponent } from './layout/layout.component';
 
@@ -21,6 +23,17 @@ export const routes: Routes = [
   { path: 'completar-registro', loadComponent: () => import('./pages/completar-registro.component').then((m) => m.CompletarRegistroComponent), canActivate: [inicioGuard], data: { public: true } },
   { path: 'establecimiento', loadComponent: () => import('./pages/establecimiento.component').then((m) => m.EstablecimientoComponent), canActivate: [sessionGuard], data: { sinEstablecimiento: true } },
   { path: 'cambiar-contrasena', loadComponent: () => import('./pages/cambiar-contrasena.component').then((m) => m.CambiarContrasenaComponent), canActivate: [sessionGuard], data: { sinEstablecimiento: true } },
+  // Cliente sin gimnasio (NEX-155): mismo layout, menú propio y solo para una sesión sin establecimiento activo.
+  {
+    path: '',
+    component: LayoutComponent,
+    canActivate: [sessionGuard],
+    data: { sinEstablecimiento: true },
+    children: [
+      { path: 'afiliacion', loadComponent: () => import('./pages/inicio-sin-gimnasio.component').then((m) => m.InicioSinGimnasioComponent), canActivate: [sinGimnasioGuard] },
+      { path: 'afiliacion/perfil', loadComponent: () => import('./pages/perfil-sin-gimnasio.component').then((m) => m.PerfilSinGimnasioComponent), canActivate: [sinGimnasioGuard] }
+    ]
+  },
   {
     path: '',
     component: LayoutComponent,
@@ -54,7 +67,7 @@ export const routes: Routes = [
       { path: 'progreso', loadComponent: () => import('./pages/progreso.component').then((m) => m.ProgresoComponent), canActivate: [clienteGuard] },
       // «Mi peso» ahora vive dentro de «Mi progreso» (mockup 11).
       { path: 'peso', redirectTo: 'progreso', pathMatch: 'full' },
-      { path: 'rutinas/:id/entrenar', loadComponent: () => import('./pages/entrenar.component').then((m) => m.EntrenarComponent), canActivate: [clienteGuard] },
+      { path: 'rutinas/:id/entrenar', loadComponent: () => import('./pages/entrenar.component').then((m) => m.EntrenarComponent), canActivate: [clienteGuard], canDeactivate: [entrenandoGuard] },
       { path: 'clases-reservas', loadComponent: () => import('./pages/clases-reservas.component').then((m) => m.ClasesReservasComponent), canActivate: [clienteGuard] },
       { path: 'ejercicios', loadComponent: () => import('./pages/ejercicios.component').then((m) => m.EjerciciosComponent) },
       { path: 'reservas', loadComponent: () => import('./pages/reservas.component').then((m) => m.ReservasComponent) },

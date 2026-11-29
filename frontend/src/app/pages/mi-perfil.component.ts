@@ -75,6 +75,18 @@ interface FormularioPerfil {
           <p class="nf-ayuda">La identidad solo la corrige el personal autorizado.</p>
         </div>
 
+        @if (pendientes(); as faltan) {
+          @if (!formulario()) {
+            <div class="nf-tarjeta" role="status" data-testid="datos-pendientes">
+              <h2>Completa tus datos de salud</h2>
+              <p>Te falta registrar {{ faltan }}. Tu gimnasio los necesita por si hay una urgencia mientras entrenas.</p>
+              <div class="nf-acciones">
+                <button type="button" class="nf-boton" (click)="editar()">Completar ahora</button>
+              </div>
+            </div>
+          }
+        }
+
         @if (p.affiliation; as a) {
           <div class="nf-tarjeta">
             <h2>{{ a.organizationName }}</h2>
@@ -82,11 +94,14 @@ interface FormularioPerfil {
               <div><dt>Roles</dt><dd>{{ etiquetaRoles() }}</dd></div>
               <div><dt>Teléfono</dt><dd>{{ a.phone ?? '—' }}</dd></div>
               @if (esCliente()) {
-                <div><dt>EPS</dt><dd>{{ a.epsName ?? '—' }}</dd></div>
+                <div><dt>EPS</dt><dd>{{ a.epsName ?? 'Sin registrar' }}</dd></div>
               }
             </dl>
             @if (esCliente()) {
               <h3>Contactos de emergencia</h3>
+              @if (a.emergencyContacts.length === 0) {
+                <p class="nf-ayuda">Sin contacto de emergencia registrado.</p>
+              }
               @for (c of a.emergencyContacts; track c.id) {
                 <p>
                   {{ c.fullName }} · {{ c.relationship }} · {{ c.phone }}
@@ -111,6 +126,9 @@ interface FormularioPerfil {
                 <label>
                   EPS
                   <select name="epsId" [(ngModel)]="f.epsId">
+                    @if (f.epsId === null) {
+                      <option [ngValue]="null" disabled>Elige tu EPS</option>
+                    }
                     @for (e of epsLista(); track e.id) {
                       <option [ngValue]="e.id">{{ e.name }}</option>
                     }
@@ -255,18 +273,24 @@ export class MiPerfilComponent implements OnInit {
     return ETIQUETA_ESTADO[m.effectiveStatus];
   }
 
+  /** Lo que le falta al Cliente por registrar, en una frase («tu EPS y tu contacto de emergencia»); null si no le falta nada. */
+  protected readonly pendientes = computed(() => {
+    const a = this.perfil()?.affiliation;
+    if (!this.esCliente() || !a) return null;
+    const faltan = [a.epsId === null ? 'tu EPS' : null, a.emergencyContacts.length === 0 ? 'tu contacto de emergencia' : null].filter(Boolean);
+    return faltan.length > 0 ? faltan.join(' y ') : null;
+  });
+
   protected editar() {
     const a = this.perfil()?.affiliation;
     if (!a) return;
     this.errorFormulario.set(null);
     this.aviso.set(null);
     if (this.esCliente()) this.epsApi.listar().subscribe((l) => this.epsLista.set(l));
-    this.formulario.set({
-      phone: a.phone ?? '',
-      epsId: a.epsId,
-      healthConsent: false,
-      contactos: a.emergencyContacts.map((c) => ({ ...c }))
-    });
+    const contactos = a.emergencyContacts.map((c) => ({ ...c }));
+    // Sin contactos todavía, se ofrece una fila lista para llenar (la primera es la principal).
+    if (this.esCliente() && contactos.length === 0) contactos.push({ fullName: '', relationship: '', phone: '', primary: true });
+    this.formulario.set({ phone: a.phone ?? '', epsId: a.epsId, healthConsent: false, contactos });
   }
 
   protected agregarContacto() {
@@ -291,16 +315,22 @@ export class MiPerfilComponent implements OnInit {
     if (!f) return;
     this.guardando.set(true);
     this.errorFormulario.set(null);
+    // Una fila de contacto totalmente vacía no se envía: el servidor la rechazaría y no es un contacto.
+    const contactos = f.contactos.filter((c) => c.fullName.trim() || c.relationship.trim() || c.phone.trim());
     const cambios = this.esCliente()
       ? {
           phone: f.phone,
           ...(f.epsId !== null ? { epsId: f.epsId, healthConsent: f.healthConsent } : {}),
-          emergencyContacts: f.contactos.map(({ fullName, relationship, phone, primary }) => ({
-            fullName,
-            relationship,
-            phone,
-            primary
-          }))
+          ...(contactos.length > 0
+            ? {
+                emergencyContacts: contactos.map(({ fullName, relationship, phone, primary }) => ({
+                  fullName,
+                  relationship,
+                  phone,
+                  primary
+                }))
+              }
+            : {})
         }
       : { phone: f.phone };
     this.api.actualizar(cambios).subscribe({

@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { SessionService } from '../core/session.service';
-import { LayoutComponent, menuParaRoles } from './layout.component';
+import { LayoutComponent, menuParaRoles, menuSinGimnasio } from './layout.component';
 
 const titulos = (roles: string[]) => menuParaRoles(roles).flatMap((g) => g.opciones.map((o) => o.titulo));
 const rutas = (roles: string[]) => menuParaRoles(roles).flatMap((g) => g.opciones.map((o) => o.ruta));
@@ -97,6 +97,15 @@ describe('menuParaRoles (menú lateral por rol)', () => {
 
   it('sin roles el menú queda vacío', () => {
     expect(menuParaRoles([])).toEqual([]);
+  });
+
+  it('el Cliente sin gimnasio solo ve Inicio y Mi perfil (NEX-155)', () => {
+    const grupos = menuSinGimnasio();
+    expect(grupos).toHaveLength(1);
+    expect(grupos[0].opciones).toEqual([
+      { ruta: '/afiliacion', titulo: 'Inicio' },
+      { ruta: '/afiliacion/perfil', titulo: 'Mi perfil' }
+    ]);
   });
 });
 
@@ -201,6 +210,22 @@ describe('LayoutComponent', () => {
     expect(el().classList.contains('contraido')).toBe(true);
     expect(el().querySelector('button.alternar')?.getAttribute('aria-expanded')).toBe('false');
     localStorage.removeItem('nexfit.menu-contraido');
+  });
+
+  it('sin gimnasio activo muestra el menú del Cliente sin afiliación y solo «Cerrar sesión» de más (NEX-155)', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const sesion = TestBed.inject(SessionService);
+    sesion.estado.set('sin-establecimiento');
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(LayoutComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const enlaces = Array.from(el().querySelectorAll('nav a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
+    expect(enlaces).toEqual([['Inicio', '/afiliacion'], ['Mi perfil', '/afiliacion/perfil']]);
+    expect(el().querySelector('.rol')?.textContent).toContain('Cliente · sin gimnasio');
+    expect(el().querySelector('.salir')?.textContent).toContain('Cerrar sesión');
+    // No consulta establecimientos ni sedes: el API las rechaza sin gimnasio activo (http.verify).
   });
 
   it('marca con aria-current="page" solo la opción activa', async () => {

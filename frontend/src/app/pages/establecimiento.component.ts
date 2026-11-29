@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService, Establecimiento } from '../core/auth.service';
 import { borrarGimnasio, leerGimnasio } from '../core/gimnasio-preseleccionado';
 import { AuthShellComponent } from './auth-shell.component';
@@ -29,6 +29,7 @@ export function etiquetaDeRol(rol: string): string {
 })
 export class EstablecimientoComponent implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   protected readonly lista = signal<Establecimiento[] | null>(null);
   protected readonly cargando = signal(true);
@@ -48,7 +49,10 @@ export class EstablecimientoComponent implements OnInit {
     this.cargando.set(true);
     this.error.set(null);
     try {
-      this.lista.set(await this.auth.listarEstablecimientos());
+      const lista = await this.auth.listarEstablecimientos();
+      this.lista.set(lista);
+      // Sin ningún gimnasio no hay nada que elegir: va a «Aún no estás afiliado». Esta pantalla queda para quien tiene varios.
+      if (lista.length === 0) await this.router.navigateByUrl('/afiliacion', { replaceUrl: true });
     } catch {
       // El 401 ya lo atendió el interceptor (vuelve al login); aquí quedan las fallas de red o del servidor.
       this.error.set('No se pudieron cargar tus establecimientos. Inténtalo de nuevo.');
