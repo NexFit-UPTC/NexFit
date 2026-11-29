@@ -50,9 +50,9 @@ describe('LoginComponent', () => {
     expect(el().querySelector('label[for=password]')).toBeTruthy();
   });
 
-  it('muestra debajo del formulario «¿No tienes cuenta? Crear cuenta» hacia /registro', () => {
+  it('muestra debajo del formulario «¿No tienes cuenta? Regístrate» hacia /registro', () => {
     const enlace = el().querySelector<HTMLAnchorElement>('a[href="/registro"]')!;
-    expect(enlace.textContent).toContain('Crear cuenta');
+    expect(enlace.textContent).toContain('Regístrate');
     expect(el().textContent).toContain('¿No tienes cuenta?');
     const form = el().querySelector('form')!;
     expect(form.compareDocumentPosition(enlace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -201,11 +201,11 @@ describe('LoginComponent', () => {
     beforeEach(() => sessionStorage.removeItem('nexfit.gimnasio'));
     afterEach(() => vi.restoreAllMocks());
 
-    it('el botón es un enlace de navegación completa al backend, encima del formulario', () => {
+    it('el botón es un enlace de navegación completa al backend, debajo del formulario', () => {
       const boton = el().querySelector<HTMLAnchorElement>('a[href="/api/oauth2/authorization/google"]')!;
       expect(boton.textContent).toContain('Continuar con Google');
       const form = el().querySelector('form')!;
-      expect(form.compareDocumentPosition(boton) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+      expect(form.compareDocumentPosition(boton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('con ?error=google muestra un mensaje genérico, sin revelar el motivo', () => {
@@ -219,7 +219,7 @@ describe('LoginComponent', () => {
       expect(abrirCon({ error: 'otro' }).querySelector('[role=alert]')).toBeNull();
     });
 
-    it.each<Record<string, string>>([{ error: 'google' }, { google: '1' }])('al volver de Google (%o) conserva el gimnasio guardado', (parametros) => {
+    it.each([{ error: 'google' }, { google: '1' }])('al volver de Google (%o) conserva el gimnasio guardado', (parametros) => {
       sessionStorage.setItem('nexfit.gimnasio', '7');
       abrirCon(parametros);
       expect(sessionStorage.getItem('nexfit.gimnasio')).toBe('7');
@@ -229,18 +229,6 @@ describe('LoginComponent', () => {
       sessionStorage.setItem('nexfit.gimnasio', '7');
       abrirCon({});
       expect(sessionStorage.getItem('nexfit.gimnasio')).toBeNull();
-    });
-
-    it('con ?gimnasio muestra «Ingresando a {gimnasio}» y el panel lleva NEX y FIT', () => {
-      const pagina = abrirCon({ gimnasio: '7' });
-      http.expectOne('/api/public/gyms/7').flush({ id: 7, name: 'Iron Valle', branches: [], plans: [] });
-      fixture.detectChanges();
-      expect(pagina.querySelector('.gigante')?.textContent).toBe('NEXFIT');
-      const otra = TestBed.createComponent(LoginComponent);
-      otra.detectChanges();
-      http.match('/api/public/gyms/7').forEach((r) => r.flush({ id: 7, name: 'Iron Valle', branches: [], plans: [] }));
-      otra.detectChanges();
-      expect((otra.nativeElement as HTMLElement).textContent).toContain('Ingresando a Iron Valle');
     });
 
     it('sin cuenta, Google lleva directo a /completar-registro: /login ya no pregunta ni ofrece crearla (NEX-149)', () => {

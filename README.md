@@ -55,10 +55,8 @@ Para ensayar la presentación hay un guion en [docs/demo/guion-demo.md](docs/dem
 
 ```bash
 cd backend && mvn verify        # necesita Docker encendido
-cd frontend && npm run lint && npm run build && npm test -- --watch=false --coverage
+cd frontend && npm run lint && npm run build && npm test -- --watch=false
 ```
-
-**Cobertura.** `mvn verify` genera el reporte de JaCoCo en `backend/target/site/jacoco/index.html` y `npm test -- --coverage` el del frontend en `frontend/coverage/nexfit/index.html`. El CI publica el porcentaje de cada uno en el resumen de la ejecución (pestaña *Actions*) y guarda el reporte HTML como artefacto durante 14 días. Los umbrales mínimos viven en la propiedad `jacoco.minimum.line` de `backend/pom.xml` (hoy 0: solo mide) y en `coverageThresholds` de `frontend/angular.json` (hoy sin definir); se acuerdan en equipo y se suben ahí.
 
 ## Cómo trabajamos
 

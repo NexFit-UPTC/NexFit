@@ -40,33 +40,29 @@
   --fuente: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --fuente-titulo: 'Space Grotesk', var(--fuente);
 
-  /* Acento: lima por defecto con texto tinta encima (nunca lima como texto sobre blanco). TemaService lo reemplaza en línea sobre <html>. */
-  --acento: #c8f03c;
-  --sobre-acento: #12151a;
+  /* Acento: azul por defecto (uno de los 7 colores del arcoíris). TemaService lo reemplaza en línea sobre <html>. */
+  --acento: #2563eb;
+  --sobre-acento: #11151a;
 
-  --fondo: #f3f4ef;
+  --fondo: #f4f4f0;
   --superficie: #ffffff;
-  --texto: #12151a;
-  --texto-suave: #5b616b;
-  --borde: #e3e5de;
+  --texto: #11151a;
+  --texto-suave: #565e68;
+  --borde: #e1e1d9;
   --error: #b42318;
   --error-fondo: rgba(180, 35, 24, 0.08);
-  --sombra: 0 1px 2px rgba(18, 21, 26, 0.05), 0 12px 32px -16px rgba(18, 21, 26, 0.22);
+  --sombra: 0 24px 60px rgba(17, 21, 26, 0.12);
 
   /* La sidebar es oscura en ambos modos (mockups de Santiago). */
-  --lateral: #12151a;
+  --lateral: #11151a;
   --lateral-texto: #f4f4f0;
   --lateral-suave: #a3abb4;
   --lateral-borde: #262d34;
 
   --espacio-1: 4px;
   --espacio-2: 8px;
-  --espacio-12: 12px;
   --espacio-3: 16px;
   --espacio-4: 24px;
-  --espacio-5: 32px;
-  --espacio-6: 48px;
-  --espacio-7: 64px;
   --radio: 12px;
 
   /* Alias de compatibilidad: otras ramas aún usan --color-*. No eliminar. */
@@ -94,7 +90,7 @@
   --borde: #262d34;
   --error: #ff8f8f;
   --error-fondo: rgba(255, 99, 99, 0.12);
-  --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+  --sombra: 0 24px 60px rgba(0, 0, 0, 0.45);
   --lateral: #090b0e;
   color-scheme: dark;
 }
@@ -145,14 +141,14 @@ a {
 /* 16 px evita el zoom automático de los navegadores móviles al enfocar un campo. */
 .nf-entrada {
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
   padding: 10px 14px;
   font: inherit;
   font-size: 1rem;
   color: var(--texto);
-  background: var(--superficie);
+  background: var(--fondo);
   border: 1px solid var(--borde);
-  border-radius: var(--radio);
+  border-radius: 10px;
   transition: border-color 0.15s ease;
 }
 
@@ -179,14 +175,14 @@ a {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: 46px;
   padding: 10px 20px;
   font: inherit;
   font-weight: 600;
   color: var(--sobre-acento);
   background: var(--acento);
   border: 0;
-  border-radius: var(--radio);
+  border-radius: 10px;
   cursor: pointer;
   transition:
     filter 0.15s ease,
@@ -211,8 +207,7 @@ a {
 }
 
 .nf-boton-texto {
-  min-height: 44px;
-  padding: 4px 8px;
+  padding: 4px 2px;
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
@@ -234,7 +229,7 @@ a {
   color: var(--error);
   background: var(--error-fondo);
   border: 1px solid var(--error);
-  border-radius: var(--radio);
+  border-radius: 10px;
 }
 
 .nf-ayuda {
@@ -279,8 +274,7 @@ a {
   padding: var(--espacio-4);
   background: var(--superficie);
   border: 1px solid var(--borde);
-  border-radius: var(--radio-grande);
-  box-shadow: var(--sombra);
+  border-radius: var(--radio);
 }
 
 .nf-tarjeta h2 {
@@ -310,13 +304,13 @@ a {
 .nf-rejilla input,
 .nf-rejilla select,
 .nf-rejilla textarea {
-  min-height: 44px;
+  min-height: 40px;
   padding: 8px 12px;
   font: inherit;
   color: var(--texto);
   background: var(--superficie);
   border: 1px solid var(--borde);
-  border-radius: var(--radio);
+  border-radius: 10px;
 }
 
 .nf-tabla {
@@ -324,7 +318,7 @@ a {
   border-collapse: collapse;
   background: var(--superficie);
   border: 1px solid var(--borde);
-  border-radius: var(--radio-grande);
+  border-radius: var(--radio);
   overflow: hidden;
 }
 
@@ -354,15 +348,15 @@ a {
 }
 
 .nf-boton-sec {
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 34px;
+  padding: 6px 12px;
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--texto);
   background: transparent;
   border: 1px solid var(--borde);
-  border-radius: var(--radio);
+  border-radius: 8px;
   cursor: pointer;
 }
 
@@ -646,7 +640,7 @@ a.nf-indicador:focus-visible {
   --exito: #166534;
   --exito-fondo: #e4f6ea;
   --exito-borde: #b6e3c6;
-  --radio-grande: 20px;
+  --radio-grande: 18px;
   --sombra-suave: 0 1px 2px rgba(17, 21, 26, 0.04), 0 8px 24px rgba(17, 21, 26, 0.05);
 }
 

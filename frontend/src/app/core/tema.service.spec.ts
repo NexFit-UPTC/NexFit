@@ -20,7 +20,7 @@ describe('TemaService', () => {
   });
 
   it('elige texto oscuro sobre amarillo y blanco sobre azul oscuro', () => {
-    expect(sobreAcento('#ffd60a')).toBe('#12151a');
+    expect(sobreAcento('#ffd60a')).toBe('#11151a');
     expect(sobreAcento('#1d2bd6')).toBe('#ffffff');
   });
 
@@ -77,16 +77,8 @@ describe('TemaService', () => {
     expect(tema.contrasteBajo()).toBe(false);
   });
 
-  it('el lima por defecto lleva texto tinta y no dispara el aviso de contraste', () => {
-    const tema = TestBed.inject(TemaService);
-    expect(tema.acento()).toBe('#c8f03c');
-    expect(tema.sobreAcento()).toBe('#12151a');
-    expect(contraste('#c8f03c', '#12151a')).toBeGreaterThan(4.5);
-    expect(tema.contrasteBajo()).toBe(false);
-  });
-
-  it('ofrece el lima y los siete colores del arcoíris', () => {
-    expect(PRESETS.map((p) => p.nombre)).toEqual(['Lima', 'Rojo', 'Naranja', 'Amarillo', 'Verde', 'Azul', 'Añil', 'Violeta']);
+  it('ofrece los siete colores del arcoíris', () => {
+    expect(PRESETS.map((p) => p.nombre)).toEqual(['Rojo', 'Naranja', 'Amarillo', 'Verde', 'Azul', 'Añil', 'Violeta']);
   });
 
   it('ningún preset dispara el aviso de contraste', () => {

@@ -1,17 +1,6 @@
-.encabezado {
-  display: grid;
-  gap: var(--espacio-2);
-}
-
 .titulo {
   margin: 0;
-  font-size: 2.125rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.encabezado .nf-ayuda {
-  font-size: 0.9375rem;
+  font-size: 1.25rem;
 }
 
 form {
@@ -19,50 +8,25 @@ form {
   gap: var(--espacio-3);
 }
 
-.aviso {
-  margin: 0;
-  padding: var(--espacio-12) var(--espacio-3);
-  font-size: 0.9rem;
-  color: var(--texto);
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-left: 4px solid var(--acento);
-  border-radius: var(--radio);
-}
-
 .con-boton {
   position: relative;
 }
 
 .con-boton .nf-entrada {
-  padding-right: 56px;
+  padding-right: 88px;
 }
 
 .ojo {
   position: absolute;
   top: 50%;
-  right: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  color: var(--texto-suave);
-  background: none;
-  border: 0;
-  border-radius: var(--radio);
+  right: 10px;
   transform: translateY(-50%);
-  cursor: pointer;
-}
-
-.ojo:hover {
-  color: var(--texto);
 }
 
 .separador {
   display: flex;
   align-items: center;
-  gap: var(--espacio-12, 12px);
+  gap: var(--espacio-2);
   margin: 0;
   font-size: 0.8125rem;
   color: var(--texto-suave);
@@ -70,7 +34,7 @@ form {
 
 .separador::before,
 .separador::after {
-  content: '';
+  content: "";
   flex: 1;
   border-top: 1px solid var(--borde);
 }
@@ -79,30 +43,18 @@ form {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--espacio-12, 12px);
-  min-height: 52px;
+  min-height: 46px;
   padding: 10px 20px;
   font-weight: 600;
   color: var(--texto);
   text-decoration: none;
   background: var(--superficie);
   border: 1px solid var(--borde);
-  border-radius: var(--radio);
+  border-radius: 10px;
   box-shadow: var(--sombra);
   transition: border-color 0.15s ease;
 }
 
 .google:hover {
   border-color: var(--texto-suave);
-}
-
-.pie {
-  margin: 0;
-  text-align: center;
-  font-size: 0.875rem;
-  color: var(--texto-suave);
-}
-
-.pie a {
-  font-weight: 600;
 }
