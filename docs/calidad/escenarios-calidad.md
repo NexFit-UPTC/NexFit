@@ -16,6 +16,7 @@ Cada escenario sale de un RNF del SRS v9 (sección 3.2) y conserva su medida. Ti
 | E4 | Mantenibilidad | RNF-05 | TT-16, NEX-13 (hecha) |
 | E5 | Confiabilidad | RNF-11 | TT-10, NEX-19 y NEX-81 |
 | E6 | Compatibilidad | RNF-12 | TT-15, NEX-65 |
+| E7 | Usabilidad (operabilidad y capacidad de aprendizaje) | Sin RNF propio (complementa RNF-03) | TT-24, NEX-154 |
 
 ## E1 · Seguridad (aislamiento entre establecimientos) — RNF-01
 
@@ -93,6 +94,27 @@ Cada escenario sale de un RNF del SRS v9 (sección 3.2) y conserva su medida. Ti
 | Medida | 100 % de los flujos principales funcionan en los 3 navegadores y ninguno exige desplazamiento horizontal a 360 px |
 | Arquitectura | **La favorece.** Una aplicación web estándar servida por Vercel no depende de un navegador ni de un dispositivo concretos |
 | Estado (09/11/2026) | **Parcial.** A 360 px, ninguna pantalla de los cinco roles hace desplazamiento horizontal (auditoría con Chromium del 08/11/2026). Faltan las pruebas manuales en Chrome, Firefox y Edge ([usabilidad-y-compatibilidad.md](usabilidad-y-compatibilidad.md)) |
+
+## E7 · Usabilidad (operabilidad y capacidad de aprendizaje) — rediseño del frontend
+
+Escenario nuevo de NEX-154 (TT-24). **No modifica E3**, que sale del RNF-03 aprobado (Recepción registra asistencia o pago en 3 pasos o menos). E7 mide el rediseño desde el Cliente y complementa a E3.
+
+| Parte | Descripción |
+| -- | -- |
+| Fuente | Una persona ajena al equipo, sin capacitación, con una cuenta Cliente que tiene membresía vigente y una rutina asignada |
+| Estímulo | Desde el inicio, registrar su entrada al gimnasio y abrir su rutina |
+| Artefacto | La interfaz web rediseñada (`/inicio` y `/rutinas`) |
+| Entorno | Operación normal, navegador de escritorio, portátil con el backend local |
+| Respuesta | Completa las dos acciones sin ayuda |
+| Medida | Como máximo 30 s y 0 errores en al menos 4 de 5 personas; además, Lighthouse Accesibilidad ≥ 90 en Login, Inicio (`/inicio`) y Clases (`/clases-reservas`) |
+| Arquitectura | **La favorece.** Las pantallas son componentes Angular con rutas propias y los estilos salen de tokens en `styles.css`, así que el rediseño se hizo sin tocar la API ni el esquema (el release v13 no trae migraciones) |
+| Estado (28/11/2026) | **Lighthouse medido y cumplido:** Login 100 (producción), `/inicio` 96 y `/clases-reservas` 100 (local, build de producción de `develop`, con sesión). **Prueba con personas pendiente** (plantilla en [rediseno/prueba-con-personas.md](rediseno/prueba-con-personas.md)). Resultados, límites y archivos en [rediseno/README.md](rediseno/README.md) |
+
+**Cronómetro.** Empieza cuando la persona termina de oír el guion, con `/inicio` ya cargado y la sesión iniciada; termina cuando ve su rutina abierta en `/rutinas` habiendo registrado antes su entrada («Entraste a las …»). El orden de las dos acciones es libre.
+
+**Qué cuenta como error.** Un clic en un control que no lleva a la meta, volver atrás, pedir ayuda al moderador, o un mensaje de error de la aplicación. Repetir una acción después de un error cuenta como otro error.
+
+**Éxito de una persona:** completa las dos acciones, en 30 s o menos y con 0 errores. El escenario se cumple si lo logran al menos 4 de 5 personas y se cumple el umbral de Lighthouse.
 
 ## Criterios añadidos después de la versión 2.2 (propuesta: CA60 en adelante)
 
