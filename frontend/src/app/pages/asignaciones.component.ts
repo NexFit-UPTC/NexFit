@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Asignacion, AsignacionesService, Entrenador } from '../core/asignaciones.service';
 import { ClientesService, ResumenCliente } from '../core/clientes.service';
 import { errorDeApi } from '../core/establecimientos.service';
@@ -118,6 +119,7 @@ import { errorDeApi } from '../core/establecimientos.service';
 export class AsignacionesComponent implements OnInit {
   private readonly api = inject(AsignacionesService);
   private readonly clientesApi = inject(ClientesService);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly entrenadores = signal<Entrenador[]>([]);
   protected readonly asignaciones = signal<Asignacion[]>([]);
@@ -133,16 +135,28 @@ export class AsignacionesComponent implements OnInit {
   protected entrenadorElegido: number | null = null;
   protected clienteElegido: number | null = null;
   protected busqueda = '';
+  private preseleccion: number | null = null;
 
   ngOnInit() {
     this.api.entrenadores().subscribe((t) => this.entrenadores.set(t));
+    // Desde la ficha del cliente llegan ?cliente=<memberId>&q=<documento>: el cliente queda elegido (G02).
+    const params = this.ruta.snapshot.queryParamMap;
+    const cliente = Number(params.get('cliente'));
+    this.busqueda = params.get('q') ?? '';
+    this.preseleccion = Number.isInteger(cliente) && cliente > 0 ? cliente : null;
     this.buscar();
     this.recargar();
   }
 
   protected buscar() {
     this.clientesApi.listar({ q: this.busqueda, active: true, size: 20 }).subscribe({
-      next: (p) => this.candidatos.set(p.content),
+      next: (p) => {
+        this.candidatos.set(p.content);
+        if (this.preseleccion !== null && p.content.some((c) => c.memberId === this.preseleccion)) {
+          this.clienteElegido = this.preseleccion;
+        }
+        this.preseleccion = null;
+      },
       error: () => this.candidatos.set([])
     });
   }

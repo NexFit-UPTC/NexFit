@@ -79,7 +79,7 @@ describe('RecepcionComponent', () => {
   it('enlaza al historial de entradas con filtro por fechas', async () => {
     await montar();
     const enlace = Array.from(el().querySelectorAll('a')).find((a) => a.textContent?.includes('Ver historial'));
-    expect(enlace?.getAttribute('href')).toBe('/asistencia');
+    expect(enlace?.getAttribute('href')).toBe('/asistencia?historial=1');
   });
 
   it('despliega quién está dentro', async () => {
@@ -107,19 +107,33 @@ describe('RecepcionComponent', () => {
     expect(el().querySelector('.confirmacion')?.textContent).toContain('Sede Centro');
   });
 
-  it('muestra el rechazo del servidor y ofrece renovar cuando la membresía está vencida', async () => {
+  it('H09: con la membresía vencida avisa antes, desactiva «Registrar entrada» y enlaza a Renovar', async () => {
     await montar();
     await elegirLaura([{ ...VIGENTE, effectiveStatus: 'expired', endDate: '2020-01-01' }]);
     expect(el().textContent).toContain('Membresía vencida');
-    el().querySelector<HTMLButtonElement>('.ficha .nf-boton')!.click();
-    http
-      .expectOne({ method: 'POST', url: '/api/check-ins' })
-      .flush({ code: 'MEMBERSHIP_NOT_ACTIVE', message: 'La membresía no está vigente' }, { status: 409, statusText: 'Conflict' });
-    await estabilizar();
     const alerta = el().querySelector('.ficha .nf-alerta')!;
-    expect(alerta.textContent).toContain('La membresía no está vigente');
+    expect(alerta.textContent).toContain('no está vigente');
     expect(alerta.querySelector('a')?.getAttribute('href')).toBe('/clientes');
-    expect(el().querySelector('.confirmacion')).toBeNull();
+    expect(el().querySelector<HTMLButtonElement>('.ficha .nf-boton')!.disabled).toBe(true);
+  });
+
+  it('H06: Enter elige la coincidencia exacta aunque haya varias («C1» no se confunde con C10)', async () => {
+    await montar();
+    const c1 = { ...LAURA, memberId: 31, documentNumber: 'C1', firstName: 'Uno', lastName: 'Exacto' };
+    const c10 = { ...LAURA, memberId: 32, documentNumber: 'C10', firstName: 'Diez', lastName: 'Otro' };
+    await buscar('C1', [c10, c1]);
+    expect(el().querySelector('.resultados li strong')?.textContent).toContain('Uno Exacto');
+    const entrada = el().querySelector<HTMLInputElement>('input[type="search"]')!;
+    entrada.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    http.expectOne((r) => r.url === '/api/memberships' && r.params.get('memberId') === '31').flush([VIGENTE]);
+    await estabilizar();
+    expect(el().querySelector('.ficha')?.textContent).toContain('Uno Exacto');
+  });
+
+  it('H01: la tarjeta «Afiliar cliente» abre directamente el panel de afiliación', async () => {
+    await montar();
+    const tarjeta = Array.from(el().querySelectorAll('.acciones-rapidas a')).find((a) => a.textContent?.includes('Afiliar cliente'))!;
+    expect(tarjeta.getAttribute('href')).toBe('/clientes?afiliar=1');
   });
 
   it('avisa si el cliente no tiene ninguna membresía', async () => {
