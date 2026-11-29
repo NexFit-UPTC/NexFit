@@ -11,6 +11,10 @@ function reloj(segundos: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Radio del anillo de descanso (SVG 44×44) y su circunferencia, en las mismas unidades. */
+const RADIO_ANILLO = 18;
+const CIRCUNFERENCIA_ANILLO = 2 * Math.PI * RADIO_ANILLO;
+
 /**
  * Entrenando (mockup 09): cronómetro y descanso en el front, imagen y descripción de cada ejercicio, y al terminar
  * un POST /workouts con los ejercicios marcados. Las descripciones se piden una sola vez por ejercicio al cargar.
@@ -71,6 +75,7 @@ function reloj(segundos: number): string {
       align-items: center;
       justify-content: space-between;
       gap: var(--espacio-2);
+      flex-wrap: wrap;
       padding: var(--espacio-2) var(--espacio-3);
       color: var(--sobre-acento);
       background: var(--acento);
@@ -80,6 +85,31 @@ function reloj(segundos: number): string {
       font-family: var(--fuente-titulo);
       font-size: 1.5rem;
       font-variant-numeric: tabular-nums;
+    }
+    .anillo {
+      flex: none;
+      transform: rotate(-90deg);
+    }
+    .anillo circle {
+      fill: none;
+      stroke-width: 4;
+    }
+    .anillo-fondo {
+      stroke: var(--sobre-acento);
+      stroke-opacity: 0.25;
+    }
+    .anillo-progreso {
+      stroke: var(--sobre-acento);
+      stroke-linecap: round;
+    }
+    .pausa-aviso {
+      display: inline-block;
+      margin: var(--espacio-2) 0 0;
+      padding: var(--espacio-1) var(--espacio-2);
+      font-weight: 600;
+      color: var(--texto);
+      border: 1px solid var(--borde);
+      border-radius: 12px;
     }
     .navegacion {
       display: flex;
@@ -167,6 +197,11 @@ function reloj(segundos: number): string {
           <p>
             Marcaste {{ t.hechos }} de {{ t.total }} ejercicios en {{ t.duracion }}. Ya cuenta para tu racha y tu meta semanal.
           </p>
+          <dl class="datos-serie">
+            <div><dt>Tiempo total</dt><dd>{{ t.duracion }}</dd></div>
+            <div><dt>Ejercicios listos</dt><dd>{{ t.hechos }} de {{ t.total }}</dd></div>
+            <div><dt>Series completadas</dt><dd>{{ t.series }}</dd></div>
+          </dl>
           <div class="navegacion">
             <a class="nf-boton" routerLink="/progreso">Ver mi progreso</a>
             <a class="nf-boton-sec" routerLink="/inicio">Volver al inicio</a>
@@ -178,8 +213,11 @@ function reloj(segundos: number): string {
             <section class="nf-tarjeta" aria-labelledby="t-ejercicio">
               <div class="tiempos">
                 <span class="reloj" role="timer" aria-label="Tiempo de entrenamiento">{{ relojTotal() }}</span>
-                <button type="button" class="nf-boton-sec" (click)="alternarPausa()">{{ pausado() ? 'Reanudar' : 'Pausar' }}</button>
+                <button type="button" class="nf-boton-sec" [attr.aria-pressed]="pausado()" (click)="alternarPausa()">{{ pausado() ? 'Reanudar' : 'Pausar' }}</button>
               </div>
+              @if (pausado()) {
+                <p class="pausa-aviso" role="status">Pausado: el cronómetro está detenido.</p>
+              }
               <p class="nf-ayuda">
                 Ejercicio {{ indice() + 1 }} de {{ r.exercises.length }}
                 @if (e.muscleGroup) {
@@ -195,8 +233,15 @@ function reloj(segundos: number): string {
               </dl>
               @if (descanso() > 0) {
                 <div class="descanso" role="status">
+                  <svg class="anillo" width="44" height="44" viewBox="0 0 44 44" role="progressbar" aria-label="Descanso restante"
+                    [attr.aria-valuemin]="0" [attr.aria-valuemax]="descansoTotal()" [attr.aria-valuenow]="descanso()">
+                    <circle class="anillo-fondo" cx="22" cy="22" r="18" />
+                    <circle class="anillo-progreso" cx="22" cy="22" r="18"
+                      [attr.stroke-dasharray]="circunferencia" [attr.stroke-dashoffset]="anilloOffset()" />
+                  </svg>
                   <span>Descansa antes de continuar</span>
                   <strong>{{ descanso() }} s</strong>
+                  <button type="button" class="nf-boton-sec" (click)="masDescanso()" aria-label="Sumar 15 segundos al descanso">+15 s</button>
                   <button type="button" class="nf-boton-sec" (click)="saltarDescanso()">Saltar descanso</button>
                 </div>
               }
@@ -269,13 +314,21 @@ export class EntrenarComponent implements OnInit {
   protected readonly segundos = signal(0);
   protected readonly pausado = signal(false);
   protected readonly descanso = signal(0);
+  protected readonly descansoTotal = signal(0);
   protected readonly guardando = signal(false);
   protected readonly errorGuardar = signal<string | null>(null);
-  protected readonly terminado = signal<{ hechos: number; total: number; duracion: string } | null>(null);
+  protected readonly terminado = signal<{ hechos: number; total: number; duracion: string; series: number } | null>(null);
 
   protected readonly relojTotal = computed(() => reloj(this.segundos()));
   protected readonly actual = computed(() => this.rutina()?.exercises[this.indice()] ?? null);
   protected readonly esUltimo = computed(() => this.indice() >= (this.rutina()?.exercises.length ?? 1) - 1);
+  protected readonly circunferencia = CIRCUNFERENCIA_ANILLO;
+  /** Fracción de descanso restante (1 al empezar, 0 al agotarse); el anillo la dibuja sin animación CSS. */
+  protected readonly progresoDescanso = computed(() => {
+    const total = this.descansoTotal();
+    return total > 0 ? Math.min(1, Math.max(0, this.descanso() / total)) : 0;
+  });
+  protected readonly anilloOffset = computed(() => CIRCUNFERENCIA_ANILLO * (1 - this.progresoDescanso()));
 
   ngOnInit() {
     const id = Number(this.ruta.snapshot.paramMap.get('id'));
@@ -329,6 +382,12 @@ export class EntrenarComponent implements OnInit {
 
   protected saltarDescanso() {
     this.descanso.set(0);
+    this.descansoTotal.set(0);
+  }
+
+  protected masDescanso() {
+    this.descanso.update((d) => d + 15);
+    this.descansoTotal.update((t) => t + 15);
   }
 
   protected ir(i: number) {
@@ -336,6 +395,7 @@ export class EntrenarComponent implements OnInit {
     if (i < 0 || i >= total) return;
     this.indice.set(i);
     this.descanso.set(0);
+    this.descansoTotal.set(0);
   }
 
   protected listoSiguiente() {
@@ -344,10 +404,12 @@ export class EntrenarComponent implements OnInit {
     this.hechos.update((s) => new Set(s).add(e.id));
     if (this.esUltimo()) {
       this.descanso.set(0);
+      this.descansoTotal.set(0);
       return;
     }
     this.indice.update((i) => i + 1);
     this.descanso.set(e.restSeconds);
+    this.descansoTotal.set(e.restSeconds);
   }
 
   protected terminar() {
@@ -357,7 +419,9 @@ export class EntrenarComponent implements OnInit {
     this.errorGuardar.set(null);
     this.entrenamientos.registrar(r.id, [...this.hechos()]).subscribe({
       next: () => {
-        this.terminado.set({ hechos: this.hechos().size, total: r.exercises.length, duracion: this.relojTotal() });
+        const marcados = new Set(this.hechos());
+        const series = r.exercises.filter((e) => marcados.has(e.id)).reduce((n, e) => n + e.series, 0);
+        this.terminado.set({ hechos: this.hechos().size, total: r.exercises.length, duracion: this.relojTotal(), series });
         this.guardando.set(false);
       },
       error: (e) => {

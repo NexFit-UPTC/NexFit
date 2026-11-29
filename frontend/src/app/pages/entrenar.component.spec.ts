@@ -96,6 +96,67 @@ describe('EntrenarComponent', () => {
     expect(el().querySelector('#t-ejercicio')?.textContent).toContain('Sentadilla');
   });
 
+  it('muestra el anillo de progreso del descanso y «+15 s» suma 15 segundos al total', async () => {
+    await montar();
+    await descripciones();
+
+    boton('Listo, siguiente').click();
+    await estabilizar();
+    const anillo = el().querySelector('.anillo');
+    expect(anillo?.getAttribute('role')).toBe('progressbar');
+    const totalAntes = Number(anillo?.getAttribute('aria-valuemax'));
+    const restanteAntes = Number(anillo?.getAttribute('aria-valuenow'));
+    expect(totalAntes).toBe(90);
+    expect(restanteAntes).toBeGreaterThanOrEqual(89);
+    // El desplazamiento dibuja la fracción restante: offset = C · (1 − restante/total).
+    const c = 2 * Math.PI * 18;
+    const offset = Number(anillo?.querySelector('.anillo-progreso')?.getAttribute('stroke-dashoffset'));
+    expect(offset).toBeCloseTo(c * (1 - restanteAntes / totalAntes), 1);
+
+    boton('+15 s').click();
+    await estabilizar();
+    const anilloDespues = el().querySelector('.anillo');
+    expect(Number(anilloDespues?.getAttribute('aria-valuemax'))).toBe(totalAntes + 15);
+    const restanteDespues = Number(anilloDespues?.getAttribute('aria-valuenow'));
+    // El reloj real de 1 s puede descontar un segundo entre las dos lecturas.
+    expect(restanteDespues - restanteAntes).toBeGreaterThanOrEqual(14);
+    expect(restanteDespues - restanteAntes).toBeLessThanOrEqual(15);
+    boton('Saltar descanso').click();
+    await estabilizar();
+    expect(el().querySelector('.anillo')).toBeNull();
+  });
+
+  it('la pausa muestra el estado con aria-pressed y se puede reanudar', async () => {
+    await montar();
+    await descripciones();
+
+    boton('Pausar').click();
+    await estabilizar();
+    expect(boton('Reanudar').getAttribute('aria-pressed')).toBe('true');
+    expect(el().textContent).toContain('Pausado: el cronómetro está detenido.');
+    boton('Reanudar').click();
+    await estabilizar();
+    expect(boton('Pausar').getAttribute('aria-pressed')).toBe('false');
+    expect(el().textContent).not.toContain('Pausado: el cronómetro está detenido.');
+  });
+
+  it('al terminar muestra el resumen con tiempo total y series completadas', async () => {
+    await montar();
+    await descripciones();
+
+    boton('Listo, siguiente').click();
+    await estabilizar();
+    boton('Terminar entrenamiento').click();
+    http.expectOne({ method: 'POST', url: '/api/workouts' })
+      .flush({ id: 1, routineId: 5, routineName: 'Pierna y glúteo', performedOn: '2026-11-28', createdAt: '', exercises: [] });
+    await estabilizar();
+
+    const resumen = el().querySelector('.datos-serie')?.textContent?.replace(/\s+/g, ' ');
+    expect(resumen).toContain('Tiempo total');
+    expect(resumen).toContain('Ejercicios listos1 de 3');
+    expect(resumen).toContain('Series completadas4');
+  });
+
   it('no deja terminar sin ejercicios marcados', async () => {
     await montar();
     await descripciones();
