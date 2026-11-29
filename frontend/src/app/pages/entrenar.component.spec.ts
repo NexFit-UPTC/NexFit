@@ -105,7 +105,7 @@ describe('EntrenarComponent', () => {
     expect(datos).toContain('Series4');
     expect(datos).toContain('Repeticiones10');
     expect(datos).toContain('Descanso90 s');
-    expect(el().querySelector('.ejercicio-imagen')?.getAttribute('src')).toBe('/img/ejercicios/piernas.svg');
+    expect(el().querySelector('.ejercicio-imagen')?.getAttribute('src')).toBe('/img/propuesta/agarre-barra.jpg');
   });
 
   it('el cronómetro empieza cuando la rutina cargó, no antes', async () => {

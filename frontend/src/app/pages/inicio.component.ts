@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AsistenciaService, Ingreso } from '../core/asistencia.service';
 import { EntrenamientosService, Progreso, RegistroPeso, ResumenEntrenamiento } from '../core/entrenamientos.service';
+import { FOTO_INICIO } from '../core/imagenes';
 import { ETIQUETA_ESTADO, Membresia, MembresiasService } from '../core/membresias.service';
 import { Reserva, ReservasService } from '../core/reservas.service';
 import { ETIQUETA_CATEGORIA, ETIQUETA_NIVEL, ResumenRutina, RutinasService } from '../core/rutinas.service';
@@ -99,6 +100,17 @@ function diaDe(iso: string): string {
     .hoy select {
       min-height: 44px;
     }
+    .foto-inicio {
+      margin: 0 0 var(--espacio-3);
+      overflow: hidden;
+      border-radius: var(--radio-grande);
+    }
+    .foto-inicio img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 21 / 9;
+      object-fit: cover;
+    }
     .semana {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -162,6 +174,12 @@ function diaDe(iso: string): string {
         </p>
       } @else if (cargando()) {
         <p class="nf-ayuda" role="status">Cargando tu información…</p>
+      }
+
+      @if (fotoInicioVisible()) {
+        <figure class="foto-inicio">
+          <img [src]="fotoInicio" alt="Persona agarrando una barra con discos en el gimnasio" (error)="fotoInicioVisible.set(false)" />
+        </figure>
       }
 
       <section class="nf-tarjeta hoy" aria-labelledby="t-hoy" data-testid="hoy">
@@ -442,6 +460,8 @@ export class InicioComponent implements OnInit {
   protected readonly errorEntrada = signal<string | null>(null);
 
   protected readonly nombre = computed(() => this.sesion.usuario()?.firstName ?? '');
+  protected readonly fotoInicio = FOTO_INICIO;
+  protected readonly fotoInicioVisible = signal(true);
   /** «Hoy» según el gimnasio (lo informa la API); si aún no llegó, la fecha del navegador. */
   private readonly hoy = computed(() => this.progreso()?.today ?? new Date().toLocaleDateString('en-CA', { timeZone: ZONA }));
 

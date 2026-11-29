@@ -3,7 +3,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Ejercicio, EjerciciosService } from '../core/ejercicios.service';
 import { errorDeApi } from '../core/establecimientos.service';
-import { imagenEjercicio } from '../core/imagenes';
+import { ilustracionEjercicio, imagenEjercicio } from '../core/imagenes';
 import { SessionService } from '../core/session.service';
 
 interface FormularioEjercicio {
@@ -121,7 +121,7 @@ const GRUPOS = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Piernas', 'Core', 'Car
         <ul class="nf-galeria">
           @for (e of ejercicios(); track e.id) {
             <li class="nf-media">
-              <img [src]="imagen(e)" [alt]="e.name" loading="lazy" />
+              <img [src]="imagen(e)" [alt]="e.name" loading="lazy" (error)="respaldoImagen($event, e)" />
               <div class="nf-media-cuerpo">
                 <h2>{{ e.name }}</h2>
                 <p>
@@ -181,6 +181,13 @@ export class EjerciciosComponent implements OnInit {
   protected readonly editandoId = signal<number | null>(null);
 
   protected imagen = imagenEjercicio;
+
+  /** Si la foto no carga (p. ej. aún no se copiaron los archivos), cae a la ilustración sin reintentar. */
+  protected respaldoImagen(evento: Event, e: Ejercicio) {
+    const img = evento.target as HTMLImageElement;
+    img.onerror = null;
+    img.src = ilustracionEjercicio(e);
+  }
 
   /** El Master modifica los globales; el Administrador, los propios. */
   protected puedeEditar(e: Ejercicio): boolean {

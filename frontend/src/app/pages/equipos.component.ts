@@ -15,7 +15,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Equipo, EquiposService, EstadoEquipo, ETIQUETA_ESTADO_EQUIPO } from '../core/equipos.service';
 import { errorDeApi } from '../core/establecimientos.service';
-import { imagenEquipo } from '../core/imagenes';
+import { ilustracionEquipo, imagenEquipo } from '../core/imagenes';
 import { Sede, SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
 
@@ -259,7 +259,7 @@ const TONO_ESTADO: Record<EstadoEquipo, string> = {
               <ul class="tarjetas">
                 @for (e of visibles(); track e.id) {
                   <li class="equipo">
-                    <img [src]="imagen(e)" [alt]="e.name" loading="lazy" />
+                    <img [src]="imagen(e)" [alt]="e.name" loading="lazy" (error)="respaldoImagen($event, e)" />
                     <div class="equipo-cuerpo">
                       <p>
                         <span class="nf-insignia" [class]="'nf-insignia ' + tono(e.status)">{{ etiqueta(e.status) }}</span>
@@ -420,7 +420,7 @@ const TONO_ESTADO: Record<EstadoEquipo, string> = {
           <ul class="nf-galeria">
             @for (e of equipos(); track e.id) {
               <li class="nf-media">
-                <img [src]="imagen(e)" [alt]="e.name" loading="lazy" />
+                <img [src]="imagen(e)" [alt]="e.name" loading="lazy" (error)="respaldoImagen($event, e)" />
                 <div class="nf-media-cuerpo">
                   <h2>{{ e.name }}</h2>
                   <p class="nf-ayuda">{{ e.branchName }}{{ e.category ? ' · ' + e.category : '' }}</p>
@@ -490,6 +490,13 @@ export class EquiposComponent implements OnInit {
   });
 
   protected imagen = imagenEquipo;
+
+  /** Si la foto no carga (p. ej. aún no se copiaron los archivos), cae a la ilustración sin reintentar. */
+  protected respaldoImagen(evento: Event, e: Equipo) {
+    const img = evento.target as HTMLImageElement;
+    img.onerror = null;
+    img.src = ilustracionEquipo(e);
+  }
 
   private disparador: HTMLElement | null = null;
 
