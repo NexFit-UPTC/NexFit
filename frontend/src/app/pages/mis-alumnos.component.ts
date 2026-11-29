@@ -147,6 +147,15 @@ function sumarDias(fecha: string, dias: number): string {
       gap: var(--espacio-12);
       align-items: baseline;
     }
+    /* Cuatro tarjetas en una sola fila (la rejilla global deja una huérfana a 1280 px). */
+    .nf-indicadores {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    @media (max-width: 900px) {
+      .nf-indicadores {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
     .clases .hora {
       font-family: var(--fuente-titulo);
       font-weight: 700;

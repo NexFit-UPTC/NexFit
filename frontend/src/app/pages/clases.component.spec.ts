@@ -60,7 +60,13 @@ describe('ClasesComponent', () => {
   async function montar(roles: string[], clases: object[] = [clase, llena]) {
     configurar(roles);
     http.expectOne({ method: 'GET', url: '/api/branches' }).flush([sede]);
-    http.expectOne((r) => r.url === '/api/classes').flush(pagina(clases));
+    if (roles.includes('trainer')) {
+      // El Entrenador primero averigua su memberId (GET /trainers solo lo devuelve a él) y filtra por él.
+      http.expectOne('/api/trainers').flush([{ memberId: 9, name: 'Carlos Rojas', specialty: null, activeStudents: 3 }]);
+    }
+    const pedida = http.expectOne((r) => r.url === '/api/classes');
+    if (roles.includes('trainer')) expect(pedida.request.params.get('trainerMemberId')).toBe('9');
+    pedida.flush(pagina(clases));
     await estabilizar();
   }
 
@@ -180,7 +186,7 @@ describe('ClasesComponent', () => {
       expect(boton('Programar clase')).toBeUndefined();
       expect(boton('Editar')).toBeUndefined();
       expect(boton('Cancelar clase')).toBeUndefined();
-      expect(el().querySelector('h1')!.textContent).toBe('Clases');
+      expect(el().querySelector('h1')!.textContent).toBe(rol === 'trainer' ? 'Mis clases' : 'Clases');
       expect(el().querySelectorAll('tbody tr')).toHaveLength(2);
     }
   );

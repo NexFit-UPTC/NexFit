@@ -108,6 +108,12 @@ type EstadoFiltro = 'activas' | 'archivadas' | 'todas';
                 : 'Tu entrenador aún no te ha asignado rutinas.'
           }}
         </p>
+        @if (!esEntrenador() && filtroEstado() !== 'archivadas') {
+          <p class="nf-ayuda">
+            Tu entrenador crea la rutina y te la asigna; aparecerá aquí apenas la tengas. Si aún no tienes entrenador,
+            pídelo en recepción.
+          </p>
+        }
       } @else {
         <ul class="nf-rutinas">
           @for (r of rutinas(); track r.id) {

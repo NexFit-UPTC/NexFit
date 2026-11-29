@@ -1,6 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Clase, ClasesService } from '../core/clases.service';
+import { Membresia, MembresiasService } from '../core/membresias.service';
 import { Reserva, ReservasService } from '../core/reservas.service';
 import { Sede, SedesService } from '../core/sedes.service';
 
@@ -160,6 +161,19 @@ function instante(fecha: string): string {
         </p>
       }
 
+      @if (aviso(); as a) {
+        <p class="nf-ayuda" role="status">{{ a }}</p>
+      }
+      @if (porCancelar(); as r) {
+        <div class="nf-alerta" role="alertdialog" aria-label="Confirmar cancelación">
+          <p>¿Cancelar tu reserva de «{{ r.className }}» ({{ etiquetaInicio(r.classStartsAt) }})? Se libera tu cupo.</p>
+          <div class="controles">
+            <button type="button" class="nf-boton" [disabled]="trabajando()" (click)="confirmarCancelar()">Sí, cancelar reserva</button>
+            <button type="button" class="nf-boton-sec" [disabled]="trabajando()" (click)="porCancelar.set(null)">Mantener reserva</button>
+          </div>
+        </div>
+      }
+
       <div class="controles">
         <button type="button" class="nf-boton-sec" (click)="moverSemana(-7)">Semana anterior</button>
         <button type="button" class="nf-boton-sec" (click)="moverSemana(7)">Semana siguiente</button>
@@ -206,11 +220,14 @@ function instante(fecha: string): string {
                     <span class="nf-ayuda">
                       {{ c.freeSlots === 0 ? 'Sin cupos' : c.freeSlots + (c.freeSlots === 1 ? ' cupo libre' : ' cupos libres') }}
                     </span>
+                    @if (!reservaDe(c.id) && sinMembresia(); as motivo) {
+                      <span class="nf-ayuda">{{ motivo }}</span>
+                    }
                   </span>
                   @if (reservaDe(c.id); as r) {
                     <button type="button" class="nf-boton-sec" [disabled]="trabajando()" (click)="cancelar(r)">Cancelar reserva</button>
                   } @else {
-                    <button type="button" class="nf-boton" [disabled]="c.freeSlots === 0 || trabajando()" (click)="reservar(c)">
+                    <button type="button" class="nf-boton" [disabled]="c.freeSlots === 0 || trabajando() || !!sinMembresia()" [attr.title]="sinMembresia()" (click)="reservar(c)">
                       {{ c.freeSlots === 0 ? 'Clase llena' : 'Reservar' }}
                     </button>
                   }
@@ -237,7 +254,7 @@ function instante(fecha: string): string {
                     <strong>{{ r.className }}</strong>
                     <span class="nf-ayuda">{{ etiquetaInicio(r.classStartsAt) }} · {{ r.branchName }}</span>
                   </span>
-                  <button type="button" class="nf-boton-sec" [disabled]="trabajando()" (click)="cancelar(r)">Cancelar</button>
+                  <button type="button" class="nf-boton-sec" [disabled]="trabajando()" (click)="cancelar(r)">Cancelar reserva</button>
                 </li>
               }
             </ul>
@@ -254,6 +271,7 @@ export class ClasesReservasComponent implements OnInit {
   private readonly clasesApi = inject(ClasesService);
   private readonly reservasApi = inject(ReservasService);
   private readonly sedesApi = inject(SedesService);
+  private readonly membresiasApi = inject(MembresiasService);
 
   private readonly hoy = new Date().toLocaleDateString('en-CA', { timeZone: ZONA });
 
@@ -268,6 +286,19 @@ export class ClasesReservasComponent implements OnInit {
   protected readonly errorReservas = signal(false);
   protected readonly trabajando = signal(false);
   protected readonly mensaje = signal<string | null>(null);
+  protected readonly aviso = signal<string | null>(null);
+  protected readonly porCancelar = signal<Reserva | null>(null);
+  /** null mientras carga o si falla: no se bloquea y el servidor decide (como en Inicio). */
+  private readonly membresias = signal<Membresia[] | null>(null);
+
+  /** Motivo por el que no puede reservar, o null si puede (o no se sabe). */
+  protected readonly sinMembresia = computed<string | null>(() => {
+    const lista = this.membresias();
+    if (lista === null || lista.some((m) => m.effectiveStatus === 'current')) return null;
+    return lista.some((m) => m.effectiveStatus === 'suspended')
+      ? 'Tu membresía está suspendida: no puedes reservar. Pregunta en recepción.'
+      : 'Necesitas una membresía vigente';
+  });
 
   protected readonly semana = computed<Dia[]>(() =>
     Array.from({ length: 7 }, (_, i) => {
@@ -298,8 +329,30 @@ export class ClasesReservasComponent implements OnInit {
       next: (lista) => this.sedes.set(lista.filter((s) => s.active)),
       error: () => undefined
     });
+    this.membresiasApi.listar().subscribe({
+      next: (lista) => this.membresias.set(lista),
+      error: () => undefined
+    });
     this.cargarReservas();
-    this.cargarClases();
+    this.abrirPrimeraConClases();
+  }
+
+  /**
+   * Solo al abrir la pantalla: si hoy no hay clases reservables, abre el primer día con clases de las próximas 4 semanas.
+   * No se repite al cambiar de día, de semana ni de sede.
+   */
+  private abrirPrimeraConClases() {
+    this.clasesApi.listar({ from: instante(this.hoy), to: instante(aFecha(aMs(this.hoy) + 28 * DIA_MS)), size: 50 }).subscribe({
+      next: (p) => {
+        const dias = p.content.map((c) => new Date(c.startsAt).toLocaleDateString('en-CA', { timeZone: ZONA })).sort();
+        if (dias.length > 0 && dias[0] > this.hoy) {
+          this.dia.set(dias[0]);
+          this.lunes.set(this.lunesDe(dias[0]));
+        }
+        this.cargarClases();
+      },
+      error: () => this.cargarClases()
+    });
   }
 
   private lunesDe(fecha: string): string {
@@ -377,18 +430,28 @@ export class ClasesReservasComponent implements OnInit {
     });
   }
 
+  /** Pide confirmación antes de cancelar: el botón de la lista y el del día llegan aquí. */
   protected cancelar(r: Reserva) {
-    if (this.trabajando()) return;
+    this.aviso.set(null);
+    this.porCancelar.set(r);
+  }
+
+  protected confirmarCancelar() {
+    const r = this.porCancelar();
+    if (!r || this.trabajando()) return;
     this.trabajando.set(true);
     this.mensaje.set(null);
     this.reservasApi.cancelar(r.id).subscribe({
       next: () => {
         this.trabajando.set(false);
+        this.porCancelar.set(null);
+        this.aviso.set(`Cancelaste tu reserva de «${r.className}».`);
         this.cargarReservas();
         this.cargarClases();
       },
       error: (e) => {
         this.trabajando.set(false);
+        this.porCancelar.set(null);
         this.mensaje.set(e.error?.message ?? 'No se pudo cancelar la reserva. Inténtalo de nuevo.');
       }
     });
