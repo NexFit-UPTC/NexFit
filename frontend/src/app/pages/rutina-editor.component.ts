@@ -45,7 +45,7 @@ const CAMPOS = ['clientMemberId', 'name', 'category', 'level', 'estimatedMinutes
     }
     .cuerpo {
       display: grid;
-      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-columns: minmax(0, 5fr) minmax(300px, 3fr);
       gap: var(--espacio-3);
       align-items: start;
     }
@@ -117,7 +117,7 @@ const CAMPOS = ['clientMemberId', 'name', 'category', 'level', 'estimatedMinutes
     }
     .fila {
       display: grid;
-      grid-template-columns: 32px 48px minmax(120px, 1fr) repeat(3, 72px) auto;
+      grid-template-columns: 32px 48px minmax(110px, 1fr) 60px 60px 84px auto;
       gap: var(--espacio-2);
       align-items: center;
       padding: var(--espacio-12);
@@ -142,6 +142,13 @@ const CAMPOS = ['clientMemberId', 'name', 'category', 'level', 'estimatedMinutes
       border-radius: 8px;
       background: color-mix(in srgb, var(--texto) 6%, var(--superficie));
     }
+    .fila label {
+      white-space: nowrap;
+    }
+    .fila .acciones-fila {
+      display: flex;
+      gap: var(--espacio-1);
+    }
     .fila .nombre strong,
     .fila .nombre span {
       display: block;
@@ -165,6 +172,9 @@ const CAMPOS = ['clientMemberId', 'name', 'category', 'level', 'estimatedMinutes
       padding: 0 var(--espacio-2);
     }
     .biblioteca {
+      max-height: 640px;
+      overflow-y: auto;
+      padding-right: var(--espacio-1);
       display: grid;
       gap: var(--espacio-2);
       margin: var(--espacio-3) 0 0;
@@ -222,10 +232,6 @@ const CAMPOS = ['clientMemberId', 'name', 'category', 'level', 'estimatedMinutes
       .fila .acciones-fila,
       .fila label {
         grid-column: 1 / -1;
-      }
-      .fila .acciones-fila {
-        display: flex;
-        gap: var(--espacio-2);
       }
     }
   `,

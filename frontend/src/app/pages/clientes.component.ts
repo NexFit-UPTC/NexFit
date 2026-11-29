@@ -116,7 +116,7 @@ const TAMANO_PAGINA = 20;
       align-items: start;
     }
     .cuerpo.con-panel {
-      grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
     }
     .panel {
       display: grid;
@@ -134,7 +134,7 @@ const TAMANO_PAGINA = 20;
     }
     .rejilla {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: var(--espacio-3);
     }
     .busqueda {
@@ -315,6 +315,13 @@ const TAMANO_PAGINA = 20;
     dd {
       margin: 2px 0 0;
     }
+    .cuerpo.con-panel .col-afil {
+      display: none;
+    }
+    .vence {
+      display: block;
+      margin-top: 2px;
+    }
     caption {
       position: absolute;
       left: -9999px;
@@ -395,8 +402,7 @@ const TAMANO_PAGINA = 20;
                   <thead>
                     <tr>
                       <th scope="col">Cliente</th>
-                      <th scope="col">Afiliación</th>
-                      <th scope="col">Vence</th>
+                      <th scope="col" class="col-afil">Afiliación</th>
                       <th scope="col">Membresía</th>
                       <th scope="col"><span class="nf-ayuda">Acciones</span></th>
                     </tr>
@@ -413,12 +419,11 @@ const TAMANO_PAGINA = 20;
                             </span>
                           </span>
                         </td>
-                        <td>
+                        <td class="col-afil">
                           <span class="nf-insignia" [class.ok]="c.active" [class.alerta]="!c.active">{{
                             c.active ? 'Activa' : 'Inactiva'
                           }}</span>
                         </td>
-                        <td>{{ c.membershipEndDate ? fecha(c.membershipEndDate) : '—' }}</td>
                         <td>
                           @if (c.membershipStatus; as s) {
                             @if (porVencer(c)) {
@@ -427,6 +432,9 @@ const TAMANO_PAGINA = 20;
                               <span class="nf-insignia" [class.exito]="s === 'active'" [class.alerta]="s === 'expired'">{{
                                 etiquetaMembresia(s)
                               }}</span>
+                            }
+                            @if (c.membershipEndDate) {
+                              <span class="nf-ayuda vence">Vence {{ fecha(c.membershipEndDate) }}</span>
                             }
                           } @else {
                             <span class="nf-insignia">Sin plan</span>
