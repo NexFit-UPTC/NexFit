@@ -23,6 +23,12 @@ describe('menuParaRoles (menú lateral por rol)', () => {
     expect(titulos(['staff'])).toEqual(['Recepción', 'Clientes', 'Membresías y pagos', 'Clases y reservas', 'Equipos']);
   });
 
+  it('Recepción abre su pantalla propia y la lista de Clientes; el Entrenador no cambia de rutas (NEX-152)', () => {
+    expect(rutas(['staff']).slice(0, 2)).toEqual(['/recepcion', '/clientes']);
+    expect(rutas(['staff'])).not.toContain('/asistencia');
+    expect(rutas(['trainer'])).toEqual(['/mis-alumnos', '/rutinas', '/clases', '/ejercicios', '/mi-perfil']);
+  });
+
   it('el Administrador ve su panel y un grupo Configuración con Auditoría y Apariencia', () => {
     const grupos = menuParaRoles(['admin']);
     expect(grupos[0].opciones.map((o) => o.titulo)).toEqual([
