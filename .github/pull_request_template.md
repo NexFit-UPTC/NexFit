@@ -2,6 +2,8 @@
 
 Closes NEX-
 
+<!-- Usa `Refs NEX-xx` si el PR no cierra la issue. Todo PR lleva una issue; si no existe, créala antes. -->
+
 - [ ] La base del PR es `develop` (solo el integrador abre PR hacia `main`)
 
 ## Qué cambia

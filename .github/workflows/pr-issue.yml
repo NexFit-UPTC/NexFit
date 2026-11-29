@@ -1,0 +1,27 @@
+name: pr-issue
+
+# NEX-136: ningún PR sin issue vinculada.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  issue-vinculada:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar que el PR referencia una issue NEX-xx
+        env:
+          TITULO: ${{ github.event.pull_request.title }}
+          CUERPO: ${{ github.event.pull_request.body }}
+          RAMA: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if printf '%s\n%s\n%s\n' "$TITULO" "$CUERPO" "$RAMA" | grep -Eiq 'NEX-[0-9]+'; then
+            echo "El PR referencia una issue."
+          else
+            echo "::error::El PR no referencia ninguna issue. Agrega 'Closes NEX-xx' o 'Refs NEX-xx' en la descripción."
+            exit 1
+          fi
