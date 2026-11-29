@@ -119,6 +119,8 @@ const ICONOS: Record<string, string[]> = {
   '/panel': ['M3 3h7v9H3z', 'M14 3h7v5h-7z', 'M14 12h7v9h-7z', 'M3 16h7v5H3z'],
   '/mi-perfil': ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
   '/inicio': ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
+  '/afiliacion': ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
+  '/afiliacion/perfil': ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
   '/rutinas': ['M9 3h6v4H9z', 'M7 5H5v16h14V5h-2', 'M9 12h6', 'M9 16h6'],
   '/clases': ['M3 5h18v16H3z', 'M3 10h18', 'M8 3v4', 'M16 3v4'],
   '/clases-reservas': ['M3 5h18v16H3z', 'M3 10h18', 'M8 3v4', 'M16 3v4'],
@@ -147,6 +149,20 @@ function leerContraido(): boolean {
   }
 }
 
+/** Cliente que aún no pertenece a ningún gimnasio (NEX-155): el API solo le deja ver su cuenta. */
+export function menuSinGimnasio(): GrupoVisible[] {
+  return [
+    {
+      titulo: 'Cliente',
+      opciones: [
+        { ruta: '/afiliacion', titulo: 'Inicio' },
+        { ruta: '/afiliacion/perfil', titulo: 'Mi perfil' }
+      ],
+      esConfiguracion: false
+    }
+  ];
+}
+
 const ETIQUETAS_ROL: Record<string, string> = {
   master: 'Master',
   admin: 'Administrador',
@@ -167,7 +183,9 @@ export class LayoutComponent {
   private readonly sedesApi = inject(SedesService);
   protected readonly sesion = inject(SessionService);
 
-  protected readonly grupos = computed(() => menuParaRoles(this.sesion.roles()));
+  /** Sin gimnasio activo la sesión no trae roles: el menú es el del Cliente sin afiliación. */
+  private readonly sinGimnasio = computed(() => this.sesion.estado() === 'sin-establecimiento' && this.sesion.roles().length === 0);
+  protected readonly grupos = computed(() => (this.sinGimnasio() ? menuSinGimnasio() : menuParaRoles(this.sesion.roles())));
   /** Con más de un rol cada grupo lleva su rótulo; con uno solo la lista sale plana, como el mockup. */
   protected readonly conRotulos = computed(() => this.grupos().filter((g) => !g.esConfiguracion && !g.esCuenta).length > 1);
 
@@ -190,10 +208,12 @@ export class LayoutComponent {
   }
 
   protected readonly etiquetaRol = computed(() =>
-    this.sesion
-      .roles()
-      .map((r) => ETIQUETAS_ROL[r] ?? r)
-      .join(' · ')
+    this.sinGimnasio()
+      ? 'Cliente · sin gimnasio'
+      : this.sesion
+          .roles()
+          .map((r) => ETIQUETAS_ROL[r] ?? r)
+          .join(' · ')
   );
   protected readonly iniciales = computed(() => {
     const u = this.sesion.usuario();

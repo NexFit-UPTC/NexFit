@@ -79,6 +79,96 @@ describe('MiPerfilComponent', () => {
     expect(texto).not.toContain('Mensual');
   });
 
+  describe('datos de salud pendientes (NEX-155)', () => {
+    const sinSalud = { ...afiliacion(['client']), epsId: null, epsName: null, emergencyContacts: [] };
+
+    async function abrirPerfil(affiliation: object, roles = ['client']) {
+      montar(roles);
+      http.expectOne({ method: 'GET', url: '/api/me' }).flush({ identity, affiliation });
+      await estabilizar();
+      if (roles.includes('client')) http.expectOne({ method: 'GET', url: '/api/memberships' }).flush([]);
+      await estabilizar();
+    }
+
+    it('al Cliente sin EPS ni contacto se lo dice y ofrece completarlos, sin guiones vacíos', async () => {
+      await abrirPerfil(sinSalud);
+
+      const aviso = el().querySelector('[data-testid="datos-pendientes"]')!;
+      expect(aviso.textContent).toContain('Te falta registrar tu EPS y tu contacto de emergencia');
+      expect(el().textContent).toContain('Sin registrar');
+      expect(el().textContent).toContain('Sin contacto de emergencia registrado');
+      expect(el().textContent).not.toContain('—');
+    });
+
+    it('«Completar ahora» abre el formulario con una fila de contacto lista y guarda EPS y contacto', async () => {
+      await abrirPerfil(sinSalud);
+
+      boton('Completar ahora')!.click();
+      http.expectOne({ method: 'GET', url: '/api/health-insurance-providers' }).flush([{ id: 2, name: 'Sanitas' }]);
+      await estabilizar();
+      expect(el().querySelector('[data-testid="datos-pendientes"]')).toBeNull();
+      const campo = (rotulo: string) =>
+        Array.from(el().querySelectorAll<HTMLLabelElement>('form label')).filter((l) => l.firstChild?.textContent?.trim() === rotulo).at(-1)?.querySelector<HTMLInputElement>('input') ?? null;
+      expect(campo('Nombre')).not.toBeNull();
+
+      const escribir = (rotulo: string, valor: string) => {
+        const input = campo(rotulo)!;
+        input.value = valor;
+        input.dispatchEvent(new Event('input'));
+      };
+      const eps = el().querySelector<HTMLSelectElement>('select[name="epsId"]')!;
+      eps.value = eps.options[eps.options.length - 1].value;
+      eps.dispatchEvent(new Event('change'));
+      escribir('Nombre', 'Marta Gómez');
+      escribir('Parentesco', 'Madre');
+      escribir('Teléfono', '3112223344');
+      const consentimiento = el().querySelector<HTMLInputElement>('input[name="healthConsent"]')!;
+      consentimiento.click();
+      await estabilizar();
+      el().querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+      const req = http.expectOne({ method: 'PATCH', url: '/api/me' });
+      expect(req.request.body).toEqual({
+        phone: '3001234567',
+        epsId: 2,
+        healthConsent: true,
+        emergencyContacts: [{ fullName: 'Marta Gómez', relationship: 'Madre', phone: '3112223344', primary: true }]
+      });
+      req.flush({ identity, affiliation: afiliacion(['client']) });
+      await estabilizar();
+      expect(el().querySelector('[data-testid="datos-pendientes"]')).toBeNull();
+      expect(el().textContent).toContain('Sanitas');
+    });
+
+    it('una fila de contacto vacía no se envía', async () => {
+      await abrirPerfil({ ...sinSalud, emergencyContacts: [] });
+
+      boton('Completar ahora')!.click();
+      http.expectOne({ method: 'GET', url: '/api/health-insurance-providers' }).flush([{ id: 2, name: 'Sanitas' }]);
+      await estabilizar();
+      el().querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+      const req = http.expectOne({ method: 'PATCH', url: '/api/me' });
+      expect(req.request.body).toEqual({ phone: '3001234567' });
+      req.flush({ message: 'x' }, { status: 400, statusText: 'Bad Request' });
+    });
+
+    it('con solo uno de los dos pendientes dice cuál falta', async () => {
+      await abrirPerfil({ ...afiliacion(['client']), emergencyContacts: [] });
+
+      expect(el().querySelector('[data-testid="datos-pendientes"]')?.textContent).toContain('Te falta registrar tu contacto de emergencia.');
+      expect(el().querySelector('[data-testid="datos-pendientes"]')?.textContent).not.toContain('tu EPS');
+    });
+
+    it('si los datos están completos, o es personal, no aparece el aviso', async () => {
+      await abrirPerfil(afiliacion(['client']));
+      expect(el().querySelector('[data-testid="datos-pendientes"]')).toBeNull();
+    });
+
+    it('el personal no ve el aviso aunque no tenga EPS', async () => {
+      await abrirPerfil({ ...sinSalud, roles: ['staff'] }, ['staff']);
+      expect(el().querySelector('[data-testid="datos-pendientes"]')).toBeNull();
+    });
+  });
+
   it('el Cliente ve su membresía y sus pagos en la pestaña Membresía y pagos', async () => {
     montar(['client']);
     http.expectOne({ method: 'GET', url: '/api/me' }).flush({ identity, affiliation: afiliacion(['client']) });

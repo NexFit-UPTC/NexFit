@@ -9,8 +9,30 @@ import { ResumenRutina, Rutina, RutinasService } from '../core/rutinas.service';
 
 const METAS = [1, 2, 3, 4, 5, 6, 7];
 const ANCHO = 640;
-const ALTO = 220;
-const MARGEN = 28;
+const ALTO = 280;
+/** Espacio para los valores del eje de kg (izquierda), las fechas (abajo) y el aire de los bordes. */
+const IZQ = 56;
+const DER = 24;
+const ARRIBA = 24;
+const ABAJO = 48;
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** «7 nov 2026» a partir de AAAA-MM-DD, sin depender del idioma del navegador. */
+export function fechaCorta(f: string): string {
+  const [a, m, d] = f.split('-').map(Number);
+  return `${d} ${MESES_CORTOS[m - 1]} ${a}`;
+}
+
+/** Marcas del eje de kg: pasos redondos que cubren los valores, de 3 a 5 marcas. */
+export function marcasDePeso(min: number, max: number): number[] {
+  const paso = [0.5, 1, 2, 5, 10, 20].find((p) => (max - min) / p <= 3) ?? 20;
+  const desde = Math.floor(min / paso) * paso;
+  let hasta = Math.ceil(max / paso) * paso;
+  if (hasta === desde) hasta += paso;
+  const marcas: number[] = [];
+  for (let v = desde; v <= hasta + 1e-9; v += paso) marcas.push(Math.round(v * 10) / 10);
+  return marcas;
+}
 const RANGOS = [
   { meses: 3, etiqueta: '3 meses' },
   { meses: 6, etiqueta: '6 meses' },
@@ -46,9 +68,25 @@ const RANGOS = [
     .grafica .guia {
       stroke: var(--borde);
     }
+    .grafica .eje {
+      stroke: var(--texto-suave);
+      stroke-width: 1;
+    }
     .grafica text {
       fill: var(--texto-suave);
-      font-size: 11px;
+      font-size: 12px;
+    }
+    .plegable > summary {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      font-family: var(--fuente-titulo);
+      font-size: 1.125rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .plegable[open] > summary {
+      margin-bottom: var(--espacio-2);
     }
   `,
   template: `
@@ -88,6 +126,11 @@ const RANGOS = [
           </div>
         </div>
 
+        <p class="nf-ayuda" data-testid="explicacion-racha">
+          La racha cuenta los días seguidos en los que guardaste un entrenamiento. El calendario de Inicio es distinto: marca los días
+          en que registraste tu entrada al gimnasio.
+        </p>
+
         <div class="nf-tarjeta">
           <h2>Mi meta semanal</h2>
           <p class="nf-ayuda">¿Cuántos días a la semana quieres entrenar?</p>
@@ -118,9 +161,13 @@ const RANGOS = [
         }
         @if (ultimoPeso(); as u) {
           <p class="nf-indicador-valor" data-testid="peso-actual">{{ u.weightKg | number: '1.0-1' }} <small>kg</small></p>
-          @if (cambioPeso() !== null) {
-            <p class="nf-ayuda" data-testid="peso-cambio">
-              {{ cambioPeso()! > 0 ? '+' : '' }}{{ cambioPeso()! | number: '1.0-1' }} kg desde el primer registro
+          <p class="nf-ayuda">Peso actual, registrado el {{ fechaDe(u.measuredOn) }}.</p>
+          @if (cambioEnRango(); as c) {
+            <p data-testid="peso-cambio">
+              Cambio en este periodo:
+              <strong>{{ c.cambio > 0 ? '+' : '' }}{{ c.cambio | number: '1.0-1' }} kg</strong>
+              (de {{ c.inicio.weightKg | number: '1.0-1' }} kg el {{ fechaDe(c.inicio.measuredOn) }} a
+              {{ c.fin.weightKg | number: '1.0-1' }} kg el {{ fechaDe(c.fin.measuredOn) }}).
             </p>
           }
         } @else if (!cargandoPeso()) {
@@ -128,18 +175,25 @@ const RANGOS = [
         }
         @if (grafica(); as g) {
           <svg class="grafica" [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" role="img"
-            [attr.aria-label]="'Evolución del peso, de ' + g.min + ' a ' + g.max + ' kg'">
-            <line [attr.x1]="margen" [attr.x2]="ancho - margen" [attr.y1]="margen" [attr.y2]="margen" class="guia" />
-            <line [attr.x1]="margen" [attr.x2]="ancho - margen" [attr.y1]="alto - margen" [attr.y2]="alto - margen" class="guia" />
+            [attr.aria-label]="'Evolución del peso: de ' + g.primero.etiqueta + ' a ' + g.ultimo.etiqueta">
+            @for (m of g.marcas; track m.kg) {
+              <line class="guia" [attr.x1]="izq" [attr.x2]="ancho - der" [attr.y1]="m.y" [attr.y2]="m.y" />
+              <text class="eje-y" [attr.x]="izq - 8" [attr.y]="m.y + 4" text-anchor="end">{{ m.kg | number: '1.0-1' }}</text>
+            }
+            <line class="eje" [attr.x1]="izq" [attr.x2]="izq" [attr.y1]="arriba" [attr.y2]="alto - abajo" />
+            <line class="eje" [attr.x1]="izq" [attr.x2]="ancho - der" [attr.y1]="alto - abajo" [attr.y2]="alto - abajo" />
+            <text class="titulo-eje" x="4" [attr.y]="arriba - 8">kg</text>
             <polyline [attr.points]="g.linea" />
             @for (p of g.puntos; track p.x) {
               <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4.5"><title>{{ p.etiqueta }}</title></circle>
             }
-            <text x="4" [attr.y]="margen - 6">{{ g.max }} kg</text>
-            <text x="4" [attr.y]="alto - margen + 16">{{ g.min }} kg</text>
+            <text class="eje-x" [attr.x]="g.primero.x" [attr.y]="alto - abajo + 20" text-anchor="start">{{ g.primero.fecha }}</text>
+            <text class="eje-x" [attr.x]="g.ultimo.x" [attr.y]="alto - abajo + 20" text-anchor="end">{{ g.ultimo.fecha }}</text>
           </svg>
         } @else if (ultimoPeso()) {
-          <p class="nf-ayuda">Con dos registros o más en el rango se dibuja tu evolución.</p>
+          <p class="nf-ayuda">
+            {{ pesos().length >= 2 ? 'Hay menos de dos registros en este periodo: elige «6 meses» o «Todo».' : 'Con dos registros o más se dibuja tu evolución.' }}
+          </p>
         }
         <form (ngSubmit)="guardarPeso()" novalidate>
           <div class="nf-rejilla">
@@ -165,9 +219,10 @@ const RANGOS = [
         </form>
       </section>
 
-      <form class="nf-tarjeta" (ngSubmit)="registrar()" novalidate>
-        <h2>Registrar un entrenamiento</h2>
-        <p class="nf-ayuda">¿Entrenaste fuera de la app? Márcalo aquí. Para entrenar con cronómetro, empieza una rutina desde Inicio.</p>
+      <details class="nf-tarjeta plegable" data-testid="sin-la-app">
+      <summary>¿Entrenaste sin la app?</summary>
+      <form (ngSubmit)="registrar()" novalidate>
+        <p class="nf-ayuda">Márcalo aquí para que cuente en tu racha. Para entrenar con cronómetro, empieza una rutina desde Inicio.</p>
         @if (rutinas().length === 0) {
           <p class="nf-ayuda">Cuando tu entrenador te asigne una rutina podrás registrar tus entrenamientos aquí.</p>
         } @else {
@@ -217,6 +272,7 @@ const RANGOS = [
           </div>
         }
       </form>
+      </details>
 
       <div class="nf-tarjeta">
         <h2>Historial</h2>
@@ -265,7 +321,11 @@ export class ProgresoComponent implements OnInit {
   protected readonly rangos = RANGOS;
   protected readonly ancho = ANCHO;
   protected readonly alto = ALTO;
-  protected readonly margen = MARGEN;
+  protected readonly izq = IZQ;
+  protected readonly der = DER;
+  protected readonly arriba = ARRIBA;
+  protected readonly abajo = ABAJO;
+  protected readonly fechaDe = fechaCorta;
   protected readonly pesos = signal<RegistroPeso[]>([]);
   protected readonly rango = signal(3);
   protected readonly cargandoPeso = signal(true);
@@ -274,10 +334,6 @@ export class ProgresoComponent implements OnInit {
   protected readonly errorPesoFormulario = signal<string | null>(null);
   protected readonly exitoPeso = signal<string | null>(null);
   protected readonly ultimoPeso = computed(() => this.pesos().at(-1) ?? null);
-  protected readonly cambioPeso = computed(() => {
-    const r = this.pesos();
-    return r.length < 2 ? null : Math.round((r[r.length - 1].weightKg - r[0].weightKg) * 10) / 10;
-  });
   /** Registros dentro del rango elegido, contado hacia atrás desde hoy (0 = todo). */
   private readonly enRango = computed(() => {
     const meses = this.rango();
@@ -288,22 +344,39 @@ export class ProgresoComponent implements OnInit {
     const desde = new Date(Date.UTC(a, m - 1 - meses, d)).toISOString().slice(0, 10);
     return r.filter((x) => x.measuredOn >= desde);
   });
+  /** Cambio entre el primer y el último registro del periodo elegido (con «Todo», desde el primer registro). */
+  protected readonly cambioEnRango = computed(() => {
+    const r = this.enRango();
+    if (r.length < 2) return null;
+    const inicio = r[0];
+    const fin = r[r.length - 1];
+    return { inicio, fin, cambio: Math.round((fin.weightKg - inicio.weightKg) * 10) / 10 };
+  });
   protected readonly grafica = computed(() => {
     const r = this.enRango();
     if (r.length < 2) return null;
     const kg = r.map((x) => x.weightKg);
-    const min = Math.min(...kg);
-    const max = Math.max(...kg);
-    const rangoKg = max - min || 1;
+    const marcas = marcasDePeso(Math.min(...kg), Math.max(...kg));
+    const bajo = marcas[0];
+    const alto = marcas[marcas.length - 1];
+    const yDe = (v: number) => Math.round(ALTO - ABAJO - ((v - bajo) / (alto - bajo)) * (ALTO - ABAJO - ARRIBA));
     const dia = (f: string) => new Date(f + 'T00:00:00Z').getTime();
     const t0 = dia(r[0].measuredOn);
     const span = dia(r[r.length - 1].measuredOn) - t0 || 1;
+    const xDe = (f: string) => Math.round(IZQ + ((dia(f) - t0) / span) * (ANCHO - IZQ - DER));
     const puntos = r.map((x) => ({
-      x: Math.round(MARGEN + 40 + ((dia(x.measuredOn) - t0) / span) * (ANCHO - 2 * MARGEN - 40)),
-      y: Math.round(ALTO - MARGEN - ((x.weightKg - min) / rangoKg) * (ALTO - 2 * MARGEN)),
-      etiqueta: `${x.measuredOn}: ${x.weightKg} kg`
+      x: xDe(x.measuredOn),
+      y: yDe(x.weightKg),
+      etiqueta: `${fechaCorta(x.measuredOn)}: ${x.weightKg} kg`
     }));
-    return { min, max, puntos, linea: puntos.map((p) => `${p.x},${p.y}`).join(' ') };
+    const extremo = (x: RegistroPeso) => ({ x: xDe(x.measuredOn), fecha: fechaCorta(x.measuredOn), etiqueta: `${x.weightKg} kg el ${fechaCorta(x.measuredOn)}` });
+    return {
+      marcas: marcas.map((kgMarca) => ({ kg: kgMarca, y: yDe(kgMarca) })),
+      puntos,
+      primero: extremo(r[0]),
+      ultimo: extremo(r[r.length - 1]),
+      linea: puntos.map((p) => `${p.x},${p.y}`).join(' ')
+    };
   });
 
   protected pesoNuevo: number | null = null;

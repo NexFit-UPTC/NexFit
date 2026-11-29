@@ -38,8 +38,26 @@ describe('GimnasioDetalleComponent', () => {
     expect(t).toMatch(/\$\s?90[.,]000/);
     expect(t).toContain('30 días');
     expect(t).not.toMatch(/@|America\/Bogota/);
-    const ingresar = Array.from(el.querySelectorAll('a')).find((a) => a.textContent!.includes('Ingresar al gimnasio'))!;
+    const ingresar = Array.from(el.querySelectorAll('a')).find((a) => a.textContent!.trim() === 'Ingresar')!;
     expect(ingresar.getAttribute('href')).toBe('/login?gimnasio=7');
+  });
+
+  it('NEX-155: un solo botón principal «Ingresar» y un enlace «¿No tienes cuenta? Créala»', () => {
+    const { fixture, http, el } = montar('7');
+    http.expectOne('/api/public/gyms/7').flush({
+      id: 7, name: 'Iron Gym',
+      branches: [{ name: 'Centro', addressLine1: 'Calle 1', addressLine2: null, city: 'Tunja', department: 'Boyacá' }],
+      plans: [{ name: 'Mensual', price: 90000, durationDays: 30 }]
+    });
+    fixture.detectChanges();
+
+    const principales = Array.from(el.querySelectorAll('a.nf-boton, button.nf-boton')).map((a) => a.textContent!.trim());
+    expect(principales).toEqual(['Ingresar']);
+    const crear = Array.from(el.querySelectorAll('a')).find((a) => a.textContent!.trim() === '¿No tienes cuenta? Créala')!;
+    expect(crear.getAttribute('href')).toBe('/registro');
+    expect(crear.classList.contains('nf-boton')).toBe(false);
+    expect(el.textContent).not.toContain('Ingresar al gimnasio');
+    expect(el.textContent).not.toContain('Crear cuenta');
   });
 
   it('CA3: 404 → «Gimnasio no encontrado»', () => {

@@ -43,7 +43,7 @@ describe('inicioGuard y destinoPorRol', () => {
   it('CA1/CA5: «/» y el detalle son públicos; el layout (/panel) exige sesión', () => {
     const publica = routes.find((r) => r.path === '' && r.pathMatch === 'full')!;
     const detalle = routes.find((r) => r.path === 'gimnasios/:id')!;
-    const layout = routes.find((r) => r.path === '' && r.children)!;
+    const layout = routes.find((r) => r.path === '' && r.children?.some((c) => c.path === 'panel'))!;
     expect(publica.data?.['public']).toBe(true);
     expect(detalle.data?.['public']).toBe(true);
     expect(layout.canActivate).toEqual([sessionGuard]);
