@@ -52,7 +52,8 @@ function vacio(): Formulario {
     lastName: '',
     birthDate: '',
     email: '',
-    staff: true,
+    // Sin rol marcado: quien crea el miembro elige a conciencia (antes Recepción venía marcada y se heredaba).
+    staff: false,
     trainer: false,
     specialty: '',
     certification: '',
@@ -214,7 +215,7 @@ function vacio(): Formulario {
           </section>
         } @else {
           <section class="nf-tarjeta nf-aviso" role="status">
-            <p>{{ r.firstName }} {{ r.lastName }} ya existía y quedó afiliado al gimnasio.</p>
+            <p>{{ r.firstName }} {{ r.lastName }} ya existía y ahora tiene afiliación al gimnasio.</p>
             <button type="button" class="nf-boton-sec" (click)="cerrarResultado()">Cerrar</button>
           </section>
         }
@@ -407,7 +408,7 @@ function vacio(): Formulario {
                 <ul class="roles-ayuda">
                   <li>
                     <strong>Entrenador</strong>
-                    <span>Ve a sus alumnos, crea rutinas y dicta clases.</span>
+                    <span>Ve a sus clientes, crea rutinas y dicta clases.</span>
                   </li>
                   <li>
                     <strong>Recepción</strong>
@@ -604,9 +605,13 @@ export class PersonalComponent implements OnInit {
     const f = this.formulario();
     if (!f) return;
     const id = this.editandoId();
+    this.errorGeneral.set(null);
+    if (!f.staff && !f.trainer) {
+      this.errores.set({ roles: 'Elige al menos un rol' });
+      return;
+    }
     this.guardando.set(true);
     this.errores.set({});
-    this.errorGeneral.set(null);
     const roles = [...(f.staff ? ['staff' as const] : []), ...(f.trainer ? ['trainer' as const] : [])];
     const entrenador: CambiosPersonal = { roles };
     if (f.trainer) {

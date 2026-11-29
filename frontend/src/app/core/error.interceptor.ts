@@ -7,8 +7,8 @@ import { SessionService } from './session.service';
 const MENSAJES: Record<string, string> = {
   ACCESS_DENIED: 'No tienes permiso para esta operación.',
   ACCESS_RULE_MISSING: 'Esta operación no tiene una regla de acceso definida. Avisa al equipo.',
-  ESTABLISHMENT_WITHOUT_ADMIN: 'El establecimiento no tiene un Administrador asignado.',
-  ESTABLISHMENT_REQUIRED: 'Elige el establecimiento con el que vas a operar.',
+  ESTABLISHMENT_WITHOUT_ADMIN: 'El gimnasio no tiene un Administrador asignado.',
+  ESTABLISHMENT_REQUIRED: 'Elige el gimnasio con el que vas a operar.',
   PASSWORD_CHANGE_REQUIRED: 'Debes cambiar tu contraseña temporal antes de continuar.'
 };
 

@@ -12,7 +12,7 @@ import { MarcaComponent } from '../layout/marca.component';
         <p class="lema">Gestión inteligente de gimnasios</p>
         <ng-content />
       </main>
-      <p class="pie">NexFit · UPTC · 2026</p>
+      <p class="pie">NexFit · 2026</p>
     </div>
   `,
   styles: `

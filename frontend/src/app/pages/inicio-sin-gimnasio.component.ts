@@ -64,7 +64,7 @@ import { DirectorioGimnasiosComponent } from './directorio-gimnasios.component';
       <div class="nf-cabecera">
         <div>
           <p class="nf-fecha">Tu cuenta está lista</p>
-          <h1>Aún no estás afiliado</h1>
+          <h1>Aún no tienes afiliación</h1>
         </div>
       </div>
 
@@ -119,7 +119,7 @@ export class InicioSinGimnasioComponent implements OnInit {
       } else if (lista.length > 1) {
         await this.router.navigateByUrl('/establecimiento');
       } else if (avisar) {
-        this.aviso.set('Todavía no apareces afiliado a ningún gimnasio. Pregunta en recepción si ya terminaron tu afiliación.');
+        this.aviso.set('Todavía no tienes afiliación a ningún gimnasio. Pregunta en recepción si ya terminaron tu afiliación.');
       }
     } catch {
       if (avisar) this.aviso.set('No se pudo revisar tu afiliación. Inténtalo de nuevo.');

@@ -208,7 +208,7 @@ function aMs(fecha: string): number {
             }
             <label class="campo">
               Número de documento o nombre
-              <input type="search" autocomplete="off" placeholder="Número de documento o nombre" [ngModel]="busqueda()" (ngModelChange)="buscar($event)" />
+              <input type="search" autocomplete="off" placeholder="Número de documento o nombre" [ngModel]="busqueda()" (ngModelChange)="buscar($event)" (keydown.enter)="confirmarConEnter($event)" />
             </label>
             @if (errorBusqueda()) {
               <p class="nf-error-campo" role="alert">{{ errorBusqueda() }}</p>
@@ -289,14 +289,20 @@ function aMs(fecha: string): number {
                     Entrada registrada · {{ i.checkInAt | date: 'HH:mm' : '-0500' }} · {{ i.branchName }}
                   </div>
                 } @else {
-                  <button type="button" class="nf-boton" [disabled]="registrando() || cargandoMembresia()" (click)="registrar()">
+                  @if (!cargandoMembresia() && !errorMembresia() && membresia() && !puedeEntrar()) {
+                    <p class="nf-alerta" role="alert">
+                      La membresía de este cliente no está vigente, así que no se puede registrar su entrada.
+                      <a routerLink="/clientes">Renovar en Clientes</a>.
+                    </p>
+                  }
+                  <button type="button" class="nf-boton" [disabled]="registrando() || cargandoMembresia() || !puedeEntrar()" (click)="registrar()">
                     {{ registrando() ? 'Registrando…' : 'Registrar entrada' }}
                   </button>
                 }
                 @if (errorRegistro()) {
                   <p class="nf-alerta" role="alert">
-                    {{ errorRegistro() }}
-                    <a routerLink="/clientes">Renovar o contratar en Clientes</a>
+                    {{ conPunto(errorRegistro()) }}
+                    <a routerLink="/clientes">Renovar o contratar en Clientes</a>.
                   </p>
                 }
               </div>
@@ -304,7 +310,7 @@ function aMs(fecha: string): number {
           </section>
 
           <div class="acciones-rapidas">
-            <a routerLink="/clientes">
+            <a routerLink="/clientes" [queryParams]="{ afiliar: 1 }">
               <strong>Afiliar cliente</strong>
               <span class="nf-ayuda">Busca por documento</span>
             </a>
@@ -358,7 +364,7 @@ function aMs(fecha: string): number {
           <section class="nf-tarjeta" aria-labelledby="entradas-recientes">
             <div class="encabezado">
               <h2 id="entradas-recientes">Entradas recientes</h2>
-              <a class="nf-boton-sec" routerLink="/asistencia">Ver historial</a>
+              <a class="nf-boton-sec" routerLink="/asistencia" [queryParams]="{ historial: 1 }">Ver historial</a>
             </div>
             @if (errorSalida()) {
               <p class="nf-alerta" role="alert">{{ errorSalida() }}</p>
@@ -377,7 +383,7 @@ function aMs(fecha: string): number {
                     <span>
                       <strong>{{ i.memberName }}</strong>
                       <span class="nf-ayuda">
-                        Registró: {{ i.registeredByName ?? 'él mismo' }} · {{ i.checkInAt | date: 'HH:mm' : '-0500' }}
+                        Registró: {{ i.registeredByName ?? 'la propia persona' }} · {{ i.checkInAt | date: 'HH:mm' : '-0500' }}
                       </span>
                     </span>
                     @if (i.checkOutAt === null) {
@@ -445,6 +451,7 @@ export class RecepcionComponent implements OnInit, OnDestroy {
   });
 
   private espera: ReturnType<typeof setTimeout> | undefined;
+  private enterPendiente = false;
 
   ngOnInit() {
     this.sedesApi.listar().subscribe({
@@ -475,6 +482,35 @@ export class RecepcionComponent implements OnInit, OnDestroy {
       .join('');
   }
 
+  /** Solo con membresía vigente se puede registrar la entrada: el servidor responde 409 en los demás casos. */
+  protected puedeEntrar(): boolean {
+    return this.membresia()?.effectiveStatus === 'current';
+  }
+
+  protected conPunto(texto: string | null): string {
+    const t = (texto ?? '').trim();
+    return /[.!?]$/.test(t) ? t : t + '.';
+  }
+
+  /** Enter elige la coincidencia única, o la exacta si hay varias (buscar «C1» no debe confundir con C10…). */
+  protected confirmarConEnter(evento: Event) {
+    evento.preventDefault();
+    if (this.seleccionado()) return;
+    if (this.buscando()) {
+      this.enterPendiente = true;
+      return;
+    }
+    this.elegirCoincidencia();
+  }
+
+  private elegirCoincidencia() {
+    const texto = this.busqueda().trim().toLowerCase();
+    const lista = this.resultados();
+    const exacta = lista.filter((c) => c.documentNumber.toLowerCase() === texto);
+    const elegida = lista.length === 1 ? lista[0] : exacta.length === 1 ? exacta[0] : null;
+    if (elegida) this.elegir(elegida);
+  }
+
   protected diasRestantes(m: Membresia): number {
     return Math.max(0, Math.round((aMs(m.endDate) - aMs(this.hoy)) / DIA_MS));
   }
@@ -483,6 +519,7 @@ export class RecepcionComponent implements OnInit, OnDestroy {
     this.busqueda.set(texto);
     this.errorBusqueda.set(null);
     clearTimeout(this.espera);
+    this.enterPendiente = false;
     if (!texto.trim()) {
       this.resultados.set([]);
       this.buscando.set(false);
@@ -493,9 +530,16 @@ export class RecepcionComponent implements OnInit, OnDestroy {
       this.clientesApi.listar({ q: texto, active: true, size: 5 }).subscribe({
         next: (p) => {
           if (this.busqueda() !== texto) return;
-          this.resultados.set(p.content);
+          const t = texto.trim().toLowerCase();
+          this.resultados.set(
+            [...p.content].sort((a, b) => Number(b.documentNumber.toLowerCase() === t) - Number(a.documentNumber.toLowerCase() === t))
+          );
           if (p.content.length > 0) {
             this.buscando.set(false);
+            if (this.enterPendiente) {
+              this.enterPendiente = false;
+              this.elegirCoincidencia();
+            }
             return;
           }
           // Nada activo: se consulta sin el filtro para saber si existe con la afiliación inactiva.

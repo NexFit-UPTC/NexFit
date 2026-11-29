@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { AsistenciaService, Ingreso } from '../core/asistencia.service';
 import { ClientesService, ResumenCliente } from '../core/clientes.service';
 import { errorDeApi } from '../core/establecimientos.service';
@@ -18,10 +19,10 @@ import { SessionService } from '../core/session.service';
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
-        <h1>{{ esCliente() ? 'Mi asistencia' : 'Asistencia' }}</h1>
+        <h1>{{ soloHistorial ? 'Historial de entradas' : esCliente() ? 'Mi asistencia' : 'Asistencia' }}</h1>
       </div>
 
-      @if (puedeRegistrar()) {
+      @if (puedeRegistrar() && !soloHistorial) {
         <form class="nf-tarjeta" (ngSubmit)="ingresar()" novalidate>
           <h2>{{ esCliente() ? 'Registrar mi ingreso' : 'Registrar el ingreso de un cliente' }}</h2>
           <div class="nf-rejilla">
@@ -119,7 +120,7 @@ import { SessionService } from '../core/session.service';
                   }
                 </td>
                 @if (!esCliente()) {
-                  <td>{{ i.registeredByName ?? 'El propio cliente' }}</td>
+                  <td>{{ i.registeredByName ?? 'La propia persona' }}</td>
                 }
                 <td class="nf-acciones">
                   @if (puedeRegistrar() && !i.checkOutAt) {
@@ -139,6 +140,8 @@ export class AsistenciaComponent implements OnInit {
   private readonly sedesApi = inject(SedesService);
   private readonly clientesApi = inject(ClientesService);
   private readonly sesion = inject(SessionService);
+  /** Recepción → «Ver historial» llega con ?historial=1: solo la lista, sin el formulario de registro (H02). */
+  protected readonly soloHistorial = inject(ActivatedRoute).snapshot.queryParamMap.get('historial') === '1';
 
   protected readonly esCliente = computed(() => {
     const roles = this.sesion.roles();
@@ -166,7 +169,7 @@ export class AsistenciaComponent implements OnInit {
   protected clienteId: number | null = null;
 
   ngOnInit() {
-    if (this.puedeRegistrar()) {
+    if (this.puedeRegistrar() && !this.soloHistorial) {
       this.sedesApi.listar().subscribe((s) => {
         this.sedes.set(s);
         const activas = s.filter((x) => x.active);

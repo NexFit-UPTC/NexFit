@@ -319,8 +319,10 @@ export function sinRepeticiones(grupo: string | null): boolean {
                   <strong aria-hidden="true">{{ descanso() }} s</strong>
                 </div>
               }
-              <h3>Cómo hacerlo</h3>
-              <p>{{ descripcion(e.exerciseId) }}</p>
+              @if (descripcion(e.exerciseId); as texto) {
+                <h3>Cómo hacerlo</h3>
+                <p>{{ texto }}</p>
+              }
               <div class="navegacion">
                 <button type="button" class="nf-boton-sec" [disabled]="indice() === 0" (click)="ir(indice() - 1)">Anterior</button>
                 <button type="button" class="nf-boton-sec" [disabled]="esUltimo()" (click)="ir(indice() + 1)">Siguiente</button>
@@ -483,7 +485,8 @@ export class EntrenarComponent implements OnInit {
   }
 
   protected descripcion(exerciseId: number): string {
-    return this.detalles().get(exerciseId)?.description?.trim() || 'Este ejercicio no tiene descripción.';
+    // Sin descripción devuelve vacío: la pantalla oculta el bloque en vez de mostrarlo como error.
+    return this.detalles().get(exerciseId)?.description?.trim() ?? '';
   }
 
   protected imagen(e: { exerciseId: number; imageUrl: string | null; muscleGroup: string | null }): string {

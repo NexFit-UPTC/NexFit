@@ -185,6 +185,7 @@ const CAMPOS_FORMULARIO = new Set(['name', 'description', 'price', 'durationDays
             <label class="nf-campo ancho">
               Beneficios
               <textarea class="nf-entrada" name="benefits" [(ngModel)]="f.benefits"></textarea>
+              <span class="nf-ayuda">Texto libre, uno por línea (por ejemplo: «Acceso a todas las sedes»).</span>
             </label>
             @if (errores()['benefits']) {
               <p class="nf-error-campo" role="alert">{{ errores()['benefits'] }}</p>

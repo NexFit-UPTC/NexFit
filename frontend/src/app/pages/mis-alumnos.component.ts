@@ -147,6 +147,15 @@ function sumarDias(fecha: string, dias: number): string {
       gap: var(--espacio-12);
       align-items: baseline;
     }
+    /* Cuatro tarjetas en una sola fila (la rejilla global deja una huérfana a 1280 px). */
+    .nf-indicadores {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    @media (max-width: 900px) {
+      .nf-indicadores {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
     .clases .hora {
       font-family: var(--fuente-titulo);
       font-weight: 700;
@@ -205,7 +214,7 @@ function sumarDias(fecha: string, dias: number): string {
           @if (cargando()) {
             <p class="nf-ayuda" role="status">Cargando…</p>
           } @else if (alumnos().length === 0 && !error()) {
-            <p class="nf-vacio">Aún no tienes alumnos asignados. Pídele al Administrador o al Staff que te asigne.</p>
+            <p class="nf-vacio">Aún no tienes alumnos asignados. Pídele al Administrador o a Recepción que te asigne.</p>
           } @else if (alumnos().length > 0) {
             <div class="barra">
               <label class="nf-ayuda" for="buscar-alumno">Buscar alumno</label>

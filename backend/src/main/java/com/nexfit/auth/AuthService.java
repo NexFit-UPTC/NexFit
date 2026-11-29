@@ -499,6 +499,35 @@ public class AuthService {
         return new ResetResult(ResetStatus.OK, temporary);
     }
 
+    /** Cuenta encontrada por {@link #lookupByEmail}. */
+    public record UserLookup(long id, String firstName, String lastName, String email) {
+    }
+
+    /**
+     * Busca una cuenta activa por correo exacto, solo para el Master: es la forma de dar con quien se registró
+     * solo y no pertenece a ningún gimnasio, para restablecerle la contraseña. Vacío si el actor no es Master o
+     * no hay cuenta.
+     */
+    public Optional<UserLookup> lookupByEmail(long actorId, String email) {
+        boolean actorMaster = jdbc.sql("SELECT is_platform_admin FROM users WHERE id = :id")
+                .param("id", actorId)
+                .query((rs, n) -> rs.getBoolean(1))
+                .optional()
+                .orElse(false);
+        if (!actorMaster || email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return jdbc.sql("""
+                SELECT id, first_name, last_name, email
+                FROM users
+                WHERE lower(email) = lower(:email) AND is_active AND NOT is_platform_admin
+                """)
+                .param("email", email.trim())
+                .query((rs, n) -> new UserLookup(rs.getLong("id"), rs.getString("first_name"),
+                        rs.getString("last_name"), rs.getString("email")))
+                .optional();
+    }
+
     /**
      * ¿La cuenta ya tuvo un ingreso exitoso? Se sabe por su LOGIN auditado (US-01).
      */

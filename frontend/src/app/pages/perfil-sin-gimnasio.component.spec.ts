@@ -19,6 +19,7 @@ describe('PerfilSinGimnasioComponent', () => {
 
   it('no consulta /me (el API lo rechaza sin gimnasio) y explica cuándo se completan EPS y contacto', () => {
     const texto = (fixture.nativeElement as HTMLElement).textContent!;
+    expect(texto).toContain('Todavía no tienes afiliación a ningún gimnasio');
     expect(texto).toContain('EPS y contacto de emergencia');
     expect(texto).toContain('Cuando te afilien en recepción');
     // http.verify(): ninguna petición pendiente, en particular GET /api/me.

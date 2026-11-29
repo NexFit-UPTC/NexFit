@@ -325,7 +325,7 @@ function diaDe(iso: string): string {
                   {{ diasAsistidos() }} {{ diasAsistidos() === 1 ? 'día' : 'días' }} con entrada registrada
                 </span>
               </div>
-              <p class="nf-ayuda">Cada día marcado es un día en que registraste tu entrada. No es lo mismo que la racha.</p>
+              <p class="nf-ayuda">Cada día marcado es un día en que registraste tu entrada; hoy se marca cuando la registras. No es lo mismo que la racha.</p>
               <ol class="nf-calendario">
                 @for (d of calendario(); track d.numero) {
                   <li [class.hecho]="d.asistio" [class.futuro]="d.futuro" [attr.aria-label]="d.etiqueta">
@@ -349,7 +349,11 @@ function diaDe(iso: string): string {
             <section class="nf-tarjeta" aria-labelledby="t-meta">
               <h2 id="t-meta">Meta semanal</h2>
               @if (p.weeklyGoal; as meta) {
-                <p class="nf-indicador-valor">{{ p.weekCount }} <small>/ {{ meta }} entrenamientos</small></p>
+                @if (p.weekCount >= meta) {
+                  <p class="nf-indicador-valor">Meta cumplida <small>{{ p.weekCount }} {{ p.weekCount === 1 ? 'entrenamiento' : 'entrenamientos' }}</small></p>
+                } @else {
+                  <p class="nf-indicador-valor">{{ p.weekCount }} <small>/ {{ meta }} entrenamientos</small></p>
+                }
               } @else {
                 <p class="nf-indicador-valor">{{ p.weekCount }} <small>esta semana</small></p>
               }
@@ -583,7 +587,7 @@ export class InicioComponent implements OnInit {
         numero,
         asistio,
         futuro: numero > hoyDia,
-        etiqueta: `${numero} de ${MESES[mes - 1]}: ${asistio ? 'con entrada registrada' : 'sin entrada'}`
+        etiqueta: `${numero} de ${MESES[mes - 1]}${numero === hoyDia ? ' (hoy)' : ''}: ${asistio ? 'con entrada registrada' : 'sin entrada'}`
       };
     });
   });

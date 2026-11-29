@@ -9,6 +9,9 @@ import { Equipo, EquiposService } from '../core/equipos.service';
 import { diaCorto, fechaEnZona, fechaLarga, horaEnZona, horaMinutoEnZona, iniciales } from '../core/fechas-gimnasio';
 import { Membresia, MembresiasService } from '../core/membresias.service';
 import { PanelGimnasio, PanelService } from '../core/panel.service';
+import { PersonalService } from '../core/personal.service';
+import { PlanesService } from '../core/planes.service';
+import { SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
 
 /** GET /check-ins devuelve como máximo 200 ingresos: con esa cantidad, el gráfico y el conteo son parciales. */
@@ -267,6 +270,25 @@ interface BarraHora {
       font-variant-numeric: tabular-nums;
       color: var(--texto-suave);
     }
+    .pasos {
+      display: grid;
+      gap: var(--espacio-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .pasos li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--espacio-12);
+    }
+    .pasos a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      font-weight: 600;
+    }
     .vacio-seccion {
       margin: 0;
       font-size: 0.875rem;
@@ -292,6 +314,21 @@ interface BarraHora {
       @if (cargando()) {
         <p class="nf-ayuda" role="status">Cargando el panel…</p>
       } @else if (gimnasio(); as g) {
+        @if (incompleto()) {
+          <section class="nf-tarjeta" aria-labelledby="titulo-pasos">
+            <h2 id="titulo-pasos">Primeros pasos</h2>
+            <p class="nf-ayuda">Tu gimnasio aún no está listo. Completa estos pasos en orden:</p>
+            <ol class="pasos">
+              @for (p of pasos(); track p.clave) {
+                <li>
+                  <span class="nf-insignia" [class.exito]="p.hecho">{{ p.hecho ? 'Hecho' : 'Pendiente' }}</span>
+                  <a [routerLink]="p.enlace">{{ p.texto }}</a>
+                </li>
+              }
+            </ol>
+          </section>
+        }
+
         <div class="tarjetas">
           <div class="cifra oscura">
             <span class="nombre">Entradas hoy</span>
@@ -311,7 +348,7 @@ interface BarraHora {
           <div class="cifra acento">
             <span class="nombre">Membresías por vencer</span>
             <span class="valor">{{ g.expiringMemberships | number }}</span>
-            <span class="nota">Próximos {{ g.expiringInDays }} días</span>
+            <span class="nota">Próximos {{ g.expiringInDays }} {{ g.expiringInDays === 1 ? 'día' : 'días' }}</span>
           </div>
         </div>
 
@@ -433,7 +470,7 @@ interface BarraHora {
             @if (porVencer() === null) {
               <p class="vacio-seccion" role="status">Cargando…</p>
             } @else if (porVencer()!.length === 0) {
-              <p class="vacio-seccion">Ninguna membresía vence en los próximos {{ g.expiringInDays }} días.</p>
+              <p class="vacio-seccion">Ninguna membresía vence en los próximos {{ g.expiringInDays }} {{ g.expiringInDays === 1 ? 'día' : 'días' }}.</p>
             } @else {
               <ul class="lista">
                 @for (m of porVencer()!; track m.id) {
@@ -468,7 +505,7 @@ interface BarraHora {
                       <strong>{{ e.name }}</strong>
                       <span>{{ e.specialty || 'Sin especialidad' }}</span>
                     </span>
-                    <span class="nf-ayuda">{{ e.activeStudents }} {{ e.activeStudents === 1 ? 'alumno' : 'alumnos' }}</span>
+                    <span class="nf-ayuda">{{ e.activeStudents }} {{ e.activeStudents === 1 ? 'cliente' : 'clientes' }}</span>
                   </li>
                 }
               </ul>
@@ -487,6 +524,32 @@ export class PanelGimnasioComponent implements OnInit {
   private readonly membresiasApi = inject(MembresiasService);
   private readonly asignaciones = inject(AsignacionesService);
   private readonly sesion = inject(SessionService);
+  private readonly sedesApi = inject(SedesService);
+  private readonly planesApi = inject(PlanesService);
+  private readonly personalApi = inject(PersonalService);
+
+  // «Primeros pasos» (G15): null mientras no llega el dato; si un GET falla se queda en null y la tarjeta no aparece.
+  private readonly totalSedes = signal<number | null>(null);
+  private readonly totalPlanes = signal<number | null>(null);
+  private readonly totalPersonal = signal<number | null>(null);
+  /** Falta sede o plan, o no hay más personal que el propio Administrador. Las clases no cuentan para mostrarla. */
+  protected readonly incompleto = computed(() => {
+    const [sedes, planes, personal] = [this.totalSedes(), this.totalPlanes(), this.totalPersonal()];
+    if (sedes === null || planes === null || personal === null) return false;
+    return sedes === 0 || planes === 0 || personal <= 1;
+  });
+  protected readonly pasos = computed(() => [
+    { clave: 'sede', texto: 'Crea tu primera sede', enlace: '/planes', hecho: (this.totalSedes() ?? 0) > 0 },
+    { clave: 'plan', texto: 'Crea un plan de membresía', enlace: '/planes', hecho: (this.totalPlanes() ?? 0) > 0 },
+    { clave: 'personal', texto: 'Agrega a tu personal (Recepción y Entrenadores)', enlace: '/personal', hecho: (this.totalPersonal() ?? 0) > 1 },
+    {
+      clave: 'clientes',
+      texto: 'Afilia a tus clientes: lo hace Recepción, crea una cuenta de Recepción en Personal',
+      enlace: '/personal',
+      hecho: (this.gimnasio()?.activeClients ?? 0) > 0
+    },
+    { clave: 'clases', texto: 'Programa tus clases de los próximos 7 días', enlace: '/clases', hecho: (this.clasesSemana()?.length ?? 0) > 0 }
+  ]);
 
   protected readonly tope = TOPE_INGRESOS;
   protected readonly iniciales = iniciales;
@@ -588,6 +651,9 @@ export class PanelGimnasioComponent implements OnInit {
     );
     this.leer(this.membresiasApi.listar({ expiringInDays: g.expiringInDays }), this.porVencer, 'membresías por vencer');
     this.leer(this.asignaciones.entrenadores(), this.entrenadores, 'entrenadores');
+    this.sedesApi.listar().subscribe({ next: (s) => this.totalSedes.set(s.filter((x) => x.active).length), error: () => undefined });
+    this.planesApi.listar().subscribe({ next: (p) => this.totalPlanes.set(p.filter((x) => x.active).length), error: () => undefined });
+    this.personalApi.listar(0, 1).subscribe({ next: (p) => this.totalPersonal.set(p.totalElements), error: () => undefined });
   }
 
   private leer<T, R>(fuente: Observable<R>, destino: WritableSignal<T | null>, nombre: string): void {

@@ -60,7 +60,13 @@ describe('ClasesComponent', () => {
   async function montar(roles: string[], clases: object[] = [clase, llena]) {
     configurar(roles);
     http.expectOne({ method: 'GET', url: '/api/branches' }).flush([sede]);
-    http.expectOne((r) => r.url === '/api/classes').flush(pagina(clases));
+    if (roles.includes('trainer')) {
+      // El Entrenador primero averigua su memberId (GET /trainers solo lo devuelve a él) y filtra por él.
+      http.expectOne('/api/trainers').flush([{ memberId: 9, name: 'Carlos Rojas', specialty: null, activeStudents: 3 }]);
+    }
+    const pedida = http.expectOne((r) => r.url === '/api/classes');
+    if (roles.includes('trainer')) expect(pedida.request.params.get('trainerMemberId')).toBe('9');
+    pedida.flush(pagina(clases));
     await estabilizar();
   }
 
@@ -180,7 +186,7 @@ describe('ClasesComponent', () => {
       expect(boton('Programar clase')).toBeUndefined();
       expect(boton('Editar')).toBeUndefined();
       expect(boton('Cancelar clase')).toBeUndefined();
-      expect(el().querySelector('h1')!.textContent).toBe('Clases');
+      expect(el().querySelector('h1')!.textContent).toBe(rol === 'trainer' ? 'Mis clases' : 'Clases');
       expect(el().querySelectorAll('tbody tr')).toHaveLength(2);
     }
   );
@@ -258,6 +264,38 @@ describe('ClasesComponent', () => {
     await montarAdmin([], []);
     expect(el().querySelector('table.semana')).toBeNull();
     expect(el().querySelector('.nf-vacio')!.textContent).toContain('No hay clases esta semana');
+  });
+
+  it('H08: si la primera semana está vacía, salta a la primera semana que tenga clases', async () => {
+    await montarAdmin([], []);
+    // La primera clase programada cae el martes 24 de noviembre (la semana del lunes 23).
+    const futura = { ...clase, startsAt: '2026-11-24T23:00:00Z' };
+    http.expectOne((r) => r.url === '/api/classes' && r.params.get('size') === '1').flush(pagina([futura]));
+    await responderSemana([futura]);
+    expect(el().querySelector('h2')!.textContent).toContain('23');
+    expect(el().querySelector('table.semana')).not.toBeNull();
+  });
+
+  it('G07: al programar una clase de otra semana, la vista salta a esa semana y avisa', async () => {
+    await montarAdmin();
+    await abrirProgramar();
+    poner('name', 'Funcional');
+    poner('fecha', '2026-11-24');
+    poner('hora', '18:00');
+    const sedeSel = el().querySelector<HTMLSelectElement>('select[name="branchId"]')!;
+    sedeSel.selectedIndex = 1;
+    sedeSel.dispatchEvent(new Event('change'));
+    await estabilizar();
+    el().querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'POST', url: '/api/classes' }).flush(clase, { status: 201, statusText: 'Created' });
+    const nueva = { ...clase, name: 'Funcional', startsAt: '2026-11-24T23:00:00Z' };
+    const semana = http.expectOne((r) => r.url === '/api/classes' && r.params.get('status') === 'scheduled');
+    expect(new Date(semana.request.params.get('from')!).toISOString()).toBe('2026-11-23T05:00:00.000Z');
+    semana.flush(pagina([nueva]));
+    http.expectOne((r) => r.url === '/api/classes' && r.params.get('status') === 'cancelled').flush(pagina([]));
+    await estabilizar();
+    expect(el().textContent).toContain('Clase «Funcional» programada.');
+    expect(el().querySelector('table.semana')!.textContent).toContain('Funcional');
   });
 
   it('si la semana falla, avisa con role="alert"', async () => {

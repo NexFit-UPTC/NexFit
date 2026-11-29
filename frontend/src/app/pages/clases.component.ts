@@ -26,6 +26,7 @@ import {
   rangoFechas,
   sumarDias
 } from '../core/fechas-gimnasio';
+import { AsignacionesService } from '../core/asignaciones.service';
 import { PanelService } from '../core/panel.service';
 import { Personal, PersonalService } from '../core/personal.service';
 import { ReservasService } from '../core/reservas.service';
@@ -278,7 +279,7 @@ function aInstante(local: string, finDeDia = false): string {
         </div>
       } @else {
         <div class="nf-cabecera">
-          <h1>Clases</h1>
+          <h1>{{ esEntrenador() ? 'Mis clases' : 'Clases' }}</h1>
         </div>
       }
 
@@ -600,11 +601,14 @@ function aInstante(local: string, finDeDia = false): string {
               <select name="clienteReserva" [(ngModel)]="r.memberId">
                 <option [ngValue]="null">Selecciona…</option>
                 @for (c of clientes(); track c.memberId) {
-                  <option [ngValue]="c.memberId">{{ c.firstName }} {{ c.lastName }} · {{ c.documentNumber }}</option>
+                  <option [ngValue]="c.memberId" [disabled]="c.membershipStatus !== 'active'">
+                    {{ c.firstName }} {{ c.lastName }} · {{ c.documentNumber }}{{ c.membershipStatus !== 'active' ? ' · sin membresía vigente' : '' }}
+                  </option>
                 }
               </select>
             </label>
           </div>
+          <p class="nf-ayuda">Solo se puede reservar a clientes con membresía vigente; renueva la de quien no la tenga desde Clientes.</p>
           @if (errorReserva()) {
             <p class="nf-error-campo" role="alert">{{ errorReserva() }}</p>
           }
@@ -622,6 +626,7 @@ export class ClasesComponent implements OnInit {
   private readonly reservasApi = inject(ReservasService);
   private readonly sedesApi = inject(SedesService);
   private readonly personalApi = inject(PersonalService);
+  private readonly asignacionesApi = inject(AsignacionesService);
   private readonly clientesApi = inject(ClientesService);
   private readonly panelApi = inject(PanelService);
   private readonly sesion = inject(SessionService);
@@ -632,6 +637,12 @@ export class ClasesComponent implements OnInit {
   protected readonly esAdmin = computed(() => this.sesion.roles().includes('admin'));
   protected readonly esStaff = computed(() => this.sesion.roles().includes('staff'));
   protected readonly esCliente = computed(() => this.sesion.roles().includes('client'));
+  /** Entrenador sin rol de gestión: ve solo sus clases («Mis clases»). */
+  protected readonly esEntrenador = computed(
+    () => this.sesion.roles().includes('trainer') && !this.esAdmin() && !this.esStaff()
+  );
+  /** Su memberId, de GET /trainers (el Entrenador solo se ve a sí mismo); filtra el listado por trainerMemberId. */
+  private miMemberId: number | null = null;
 
   protected readonly clases = signal<Clase[]>([]);
   protected readonly sedes = signal<Sede[]>([]);
@@ -703,6 +714,7 @@ export class ClasesComponent implements OnInit {
   });
 
   private disparador: HTMLElement | null = null;
+  private primeraCarga = true;
 
   ngOnInit() {
     this.sedesApi.listar().subscribe((s) => this.sedes.set(s));
@@ -717,6 +729,14 @@ export class ClasesComponent implements OnInit {
       this.panelApi.gimnasio().subscribe({
         next: (g) => iniciar(g.timezone, g.date),
         error: () => iniciar(ZONA_POR_DEFECTO, fechaEnZona(new Date(), ZONA_POR_DEFECTO))
+      });
+    } else if (this.esEntrenador()) {
+      this.asignacionesApi.entrenadores().subscribe({
+        next: (t) => {
+          this.miMemberId = t[0]?.memberId ?? null;
+          this.recargar();
+        },
+        error: () => this.error.set('No se pudieron cargar tus clases.')
       });
     } else {
       this.recargar();
@@ -793,11 +813,30 @@ export class ClasesComponent implements OnInit {
           [...programadas, ...canceladas].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id - b.id)
         );
         this.cargando.set(false);
+        // Primera carga con la semana vacía: se abre en la primera semana que sí tenga clases (H08).
+        if (this.primeraCarga) {
+          this.primeraCarga = false;
+          if (programadas.length + canceladas.length === 0) this.saltarAPrimeraSemanaConClases();
+        }
       },
       error: () => {
         this.semana.set([]);
         this.error.set('No se pudo cargar la semana.');
         this.cargando.set(false);
+      }
+    });
+  }
+
+  private saltarAPrimeraSemanaConClases() {
+    const from = instanteEnZona(this.hoy(), '00:00', this.zona()).toISOString();
+    this.api.listar({ from, status: 'scheduled', page: 0, size: 1 }).subscribe({
+      next: (p) => {
+        const primera = p.content[0];
+        if (!primera) return;
+        const lunes = lunesDe(fechaEnZona(primera.startsAt, this.zona()));
+        if (lunes === this.lunes()) return;
+        this.lunes.set(lunes);
+        this.cargarSemana();
       }
     });
   }
@@ -908,6 +947,9 @@ export class ClasesComponent implements OnInit {
       next: () => {
         this.guardando.set(false);
         this.cerrarPanel();
+        // La vista salta a la semana de la clase guardada para que se vea que quedó (G07).
+        this.lunes.set(lunesDe(f.fecha));
+        this.aviso.set(`Clase «${f.name}» ${id === null ? 'programada' : 'actualizada'}.`);
         this.refrescar();
       },
       error: (e: HttpErrorResponse) => {
@@ -1017,6 +1059,7 @@ export class ClasesComponent implements OnInit {
     this.api
       .listar({
         ...(this.sedeFiltro() !== null ? { branchId: this.sedeFiltro() as number } : {}),
+        ...(this.miMemberId !== null ? { trainerMemberId: this.miMemberId } : {}),
         ...(this.desde() ? { from: aInstante(this.desde()) } : {}),
         ...(this.hasta() ? { to: aInstante(this.hasta(), true) } : {}),
         ...(this.estado() ? { status: this.estado() as 'cancelled' } : {}),

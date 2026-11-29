@@ -7,7 +7,7 @@
   @if (sesion.establecimiento(); as est) {
     @if (establecimientos().length > 1) {
       <label class="gimnasio-selector">
-        <span class="nf-ayuda">Establecimiento</span>
+        <span class="nf-ayuda">Gimnasio</span>
         <select class="nf-entrada" [ngModel]="est.organizationId" [disabled]="cambiando()"
                 (ngModelChange)="cambiarEstablecimiento($event)" name="establecimientoActivo">
           @for (e of establecimientos(); track e.organizationId) {

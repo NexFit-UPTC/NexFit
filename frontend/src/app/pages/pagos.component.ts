@@ -134,7 +134,7 @@ const TAMANO = 20;
         <p class="nf-vacio">No hay pagos para este filtro.</p>
       } @else {
         <p class="nf-totales">
-          {{ total() }} pagos · total completado:
+          {{ total() }} {{ total() === 1 ? 'pago' : 'pagos' }} · total completado:
           <strong>{{ totalCompletado() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
         </p>
         <table class="nf-tabla">

@@ -7,6 +7,7 @@ import { AuditoriaService, EventoAuditoria, TIPOS_EVENTO } from '../core/auditor
 import { EstablecimientosService, ResumenEstablecimiento } from '../core/establecimientos.service';
 import { Eps, EpsService } from '../core/eps.service';
 import { CifrasPlataforma, PanelService } from '../core/panel.service';
+import { PersonalService } from '../core/personal.service';
 
 type FiltroGimnasios = 'todos' | 'activos' | 'inactivos';
 
@@ -203,20 +204,23 @@ const ENTIDADES: Record<string, string> = {
       max-height: 320px;
       overflow-y: auto;
     }
-    .alta {
+    .alta,
+    .cuenta {
       display: flex;
       flex-wrap: wrap;
       gap: var(--espacio-2);
       align-items: flex-end;
     }
-    .alta label {
+    .alta label,
+    .cuenta label {
       display: grid;
       flex: 1 1 200px;
       gap: var(--espacio-1);
       font-size: 0.875rem;
       font-weight: 600;
     }
-    .alta input {
+    .alta input,
+    .cuenta input {
       min-height: 44px;
       padding: 0 var(--espacio-3);
       font: inherit;
@@ -242,7 +246,7 @@ const ENTIDADES: Record<string, string> = {
           <p class="fecha">Plataforma NexFit. El Master no ve datos de clientes ni del personal.</p>
           <h1 id="titulo-plataforma">Plataforma</h1>
         </header>
-        <a class="nf-boton" routerLink="/establecimientos">Nuevo gimnasio</a>
+        <a class="nf-boton" routerLink="/establecimientos" [queryParams]="{ nuevo: 1 }">Nuevo gimnasio</a>
       </div>
 
       @if (error()) {
@@ -332,7 +336,12 @@ const ENTIDADES: Record<string, string> = {
                     </td>
                     <td>
                       <div class="acciones">
-                        <a class="nf-boton-sec" routerLink="/establecimientos" [attr.aria-label]="'Gestionar ' + g.name">
+                        <a
+                          class="nf-boton-sec"
+                          routerLink="/establecimientos"
+                          [queryParams]="{ editar: g.id }"
+                          [attr.aria-label]="'Gestionar ' + g.name"
+                        >
                           Gestionar
                         </a>
                         <a
@@ -350,6 +359,39 @@ const ENTIDADES: Record<string, string> = {
               </tbody>
             </table>
           </div>
+        }
+      </section>
+
+      <section class="nf-tarjeta seccion" aria-labelledby="titulo-cuenta">
+        <h2 id="titulo-cuenta">Restablecer la contraseña de una cuenta</h2>
+        <p class="nf-ayuda">
+          Para quien olvidó su clave y no pertenece a ningún gimnasio. Busca la cuenta por su correo exacto.
+        </p>
+        <form class="cuenta" (ngSubmit)="buscarCuenta()" novalidate>
+          <label>
+            Correo de la cuenta
+            <input type="email" name="correoCuenta" [(ngModel)]="correoCuenta" autocomplete="off" />
+          </label>
+          <button type="submit" class="nf-boton-sec" [disabled]="buscandoCuenta()">Buscar</button>
+        </form>
+        @if (errorCuenta()) {
+          <p class="nf-error-campo" role="alert">{{ errorCuenta() }}</p>
+        }
+        @if (cuenta(); as c) {
+          <p>
+            <strong>{{ c.firstName }} {{ c.lastName }}</strong> · {{ c.email }}
+          </p>
+          <div>
+            <button type="button" class="nf-boton" [disabled]="restableciendo()" (click)="restablecerCuenta(c.id)">
+              Generar contraseña temporal
+            </button>
+          </div>
+        }
+        @if (claveTemporal(); as clave) {
+          <p class="nf-ayuda" role="status">
+            Contraseña temporal (se muestra una sola vez, vale 72 horas y se cambia al entrar):
+            <strong>{{ clave }}</strong>
+          </p>
         }
       </section>
 
@@ -381,7 +423,7 @@ const ENTIDADES: Record<string, string> = {
           } @else if (eps()!.length === 0) {
             <p class="nf-vacio">El catálogo está vacío. Agrega la primera EPS.</p>
           } @else {
-            <ul class="lista eps" aria-label="EPS del catálogo">
+            <ul class="lista eps" tabindex="0" aria-label="EPS del catálogo">
               @for (e of eps()!; track e.id) {
                 <li>
                   <span>{{ e.name }}</span>
@@ -424,6 +466,7 @@ export class PanelPlataformaComponent implements OnInit {
   private readonly establecimientos = inject(EstablecimientosService);
   private readonly epsApi = inject(EpsService);
   private readonly auditoria = inject(AuditoriaService);
+  private readonly personal = inject(PersonalService);
 
   protected readonly cifras = signal<CifrasPlataforma | null>(null);
   protected readonly cargando = signal(true);
@@ -437,6 +480,13 @@ export class PanelPlataformaComponent implements OnInit {
   protected nuevaEps = '';
   protected readonly errorEps = signal<string | null>(null);
   protected readonly guardandoEps = signal(false);
+
+  protected correoCuenta = '';
+  protected readonly cuenta = signal<{ id: number; firstName: string; lastName: string; email: string } | null>(null);
+  protected readonly errorCuenta = signal<string | null>(null);
+  protected readonly buscandoCuenta = signal(false);
+  protected readonly restableciendo = signal(false);
+  protected readonly claveTemporal = signal<string | null>(null);
 
   protected readonly eventos = signal<EventoAuditoria[] | null>(null);
 
@@ -515,6 +565,42 @@ export class PanelPlataformaComponent implements OnInit {
         const cuerpo = e.error as { message?: string } | null;
         this.errorEps.set(cuerpo?.message ?? 'No se pudo agregar la EPS. Inténtalo de nuevo.');
         this.guardandoEps.set(false);
+      }
+    });
+  }
+
+  protected buscarCuenta(): void {
+    const correo = this.correoCuenta.trim();
+    this.cuenta.set(null);
+    this.claveTemporal.set(null);
+    if (!correo) {
+      this.errorCuenta.set('Escribe el correo de la cuenta.');
+      return;
+    }
+    this.errorCuenta.set(null);
+    this.buscandoCuenta.set(true);
+    this.personal.buscarCuenta(correo).subscribe({
+      next: (c) => {
+        this.cuenta.set(c);
+        this.buscandoCuenta.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.errorCuenta.set(e.status === 404 ? 'No hay una cuenta con ese correo.' : 'No se pudo buscar la cuenta.');
+        this.buscandoCuenta.set(false);
+      }
+    });
+  }
+
+  protected restablecerCuenta(userId: number): void {
+    this.restableciendo.set(true);
+    this.personal.restablecerContrasena(userId).subscribe({
+      next: (r) => {
+        this.claveTemporal.set(r.temporaryPassword);
+        this.restableciendo.set(false);
+      },
+      error: () => {
+        this.errorCuenta.set('No se pudo restablecer la contraseña. Inténtalo de nuevo.');
+        this.restableciendo.set(false);
       }
     });
   }

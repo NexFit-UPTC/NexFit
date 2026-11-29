@@ -2,22 +2,23 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Asignacion, AsignacionesService, Entrenador } from '../core/asignaciones.service';
 import { ClientesService, ResumenCliente } from '../core/clientes.service';
 import { errorDeApi } from '../core/establecimientos.service';
 
-/** Asignación de alumnos a entrenadores (US-39): el Administrador y el Staff asignan y retiran. */
+/** Asignación de clientes a entrenadores (US-39): el Administrador y Recepción asignan y retiran. */
 @Component({
   selector: 'app-asignaciones',
   imports: [FormsModule, DatePipe],
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
-        <h1>Alumnos de los entrenadores</h1>
+        <h1>Asignar entrenador</h1>
       </div>
 
       <form class="nf-tarjeta" (ngSubmit)="asignar()" novalidate>
-        <h2>Asignar un alumno</h2>
+        <h2>Asignar un cliente</h2>
         <div class="nf-rejilla">
           <label>
             Entrenador
@@ -25,7 +26,7 @@ import { errorDeApi } from '../core/establecimientos.service';
               <option [ngValue]="null">Selecciona…</option>
               @for (t of entrenadores(); track t.memberId) {
                 <option [ngValue]="t.memberId">
-                  {{ t.name }}{{ t.specialty ? ' · ' + t.specialty : '' }} ({{ t.activeStudents }} alumnos)
+                  {{ t.name }}{{ t.specialty ? ' · ' + t.specialty : '' }} ({{ t.activeStudents }} {{ t.activeStudents === 1 ? 'cliente' : 'clientes' }})
                 </option>
               }
             </select>
@@ -81,13 +82,13 @@ import { errorDeApi } from '../core/establecimientos.service';
       @if (cargando()) {
         <p class="nf-ayuda">Cargando…</p>
       } @else if (asignaciones().length === 0) {
-        <p class="nf-vacio">No hay alumnos asignados con esos filtros.</p>
+        <p class="nf-vacio">No hay clientes asignados con esos filtros.</p>
       } @else {
         <table class="nf-tabla">
           <thead>
             <tr>
               <th>Entrenador</th>
-              <th>Alumno</th>
+              <th>Cliente</th>
               <th>Desde</th>
               <th>Estado</th>
               <th></th>
@@ -118,6 +119,7 @@ import { errorDeApi } from '../core/establecimientos.service';
 export class AsignacionesComponent implements OnInit {
   private readonly api = inject(AsignacionesService);
   private readonly clientesApi = inject(ClientesService);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly entrenadores = signal<Entrenador[]>([]);
   protected readonly asignaciones = signal<Asignacion[]>([]);
@@ -133,16 +135,28 @@ export class AsignacionesComponent implements OnInit {
   protected entrenadorElegido: number | null = null;
   protected clienteElegido: number | null = null;
   protected busqueda = '';
+  private preseleccion: number | null = null;
 
   ngOnInit() {
     this.api.entrenadores().subscribe((t) => this.entrenadores.set(t));
+    // Desde la ficha del cliente llegan ?cliente=<memberId>&q=<documento>: el cliente queda elegido (G02).
+    const params = this.ruta.snapshot.queryParamMap;
+    const cliente = Number(params.get('cliente'));
+    this.busqueda = params.get('q') ?? '';
+    this.preseleccion = Number.isInteger(cliente) && cliente > 0 ? cliente : null;
     this.buscar();
     this.recargar();
   }
 
   protected buscar() {
     this.clientesApi.listar({ q: this.busqueda, active: true, size: 20 }).subscribe({
-      next: (p) => this.candidatos.set(p.content),
+      next: (p) => {
+        this.candidatos.set(p.content);
+        if (this.preseleccion !== null && p.content.some((c) => c.memberId === this.preseleccion)) {
+          this.clienteElegido = this.preseleccion;
+        }
+        this.preseleccion = null;
+      },
       error: () => this.candidatos.set([])
     });
   }
@@ -164,7 +178,7 @@ export class AsignacionesComponent implements OnInit {
     this.api.asignar(this.entrenadorElegido, this.clienteElegido).subscribe({
       next: (a) => {
         this.guardando.set(false);
-        this.exito.set(`${a.clientName} ahora es alumno de ${a.trainerName}.`);
+        this.exito.set(`${a.clientName} ahora entrena con ${a.trainerName}.`);
         this.clienteElegido = null;
         this.refrescarEntrenadores();
         this.recargar();

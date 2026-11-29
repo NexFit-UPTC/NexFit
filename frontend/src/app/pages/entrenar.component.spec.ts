@@ -445,7 +445,8 @@ describe('EntrenarComponent', () => {
     await estabilizar();
 
     expect(el().querySelector('#t-ejercicio')?.textContent).toContain('Sentadilla');
-    expect(el().textContent).toContain('Este ejercicio no tiene descripción.');
+    expect(el().textContent).not.toContain('no tiene descripción');
+    expect(el().textContent).not.toContain('Cómo hacerlo');
   });
 
   it('no deja entrenar una rutina archivada', async () => {

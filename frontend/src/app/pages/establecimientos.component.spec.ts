@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { EstablecimientosComponent } from './establecimientos.component';
 
 describe('EstablecimientosComponent (validaciones al crear)', () => {
@@ -9,7 +10,7 @@ describe('EstablecimientosComponent (validaciones al crear)', () => {
 
   beforeEach(async () => {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(EstablecimientosComponent);
     fixture.detectChanges();
@@ -113,7 +114,6 @@ describe('EstablecimientosComponent (validaciones al crear)', () => {
     await abrirFormulario();
     escribir('name', 'Gym Sur');
     escribir('contactEmail', 'sur@nexfit.test');
-    escribir('timezone', 'Marte/Olimpo');
     await enviar();
 
     http.expectOne({ method: 'POST', url: '/api/establishments' }).flush(
@@ -124,5 +124,70 @@ describe('EstablecimientosComponent (validaciones al crear)', () => {
     fixture.detectChanges();
 
     expect(mensajes()).toEqual(['La zona horaria no es válida']);
+  });
+
+  it('M04: la zona horaria es un selector con America/Bogota por defecto, no un texto libre', async () => {
+    await abrirFormulario();
+    const zona = el().querySelector<HTMLSelectElement>('select[name="timezone"]')!;
+    expect(zona).not.toBeNull();
+    expect(zona.value).toBe('America/Bogota');
+    expect(Array.from(zona.options).map((o) => o.value)).toContain('UTC');
+  });
+
+  it('M05: tras crear un gimnasio ofrece el enlace a Asignar administrador de ese gimnasio', async () => {
+    await abrirFormulario();
+    escribir('name', 'Gym Norte');
+    escribir('contactEmail', 'norte@nexfit.test');
+    await enviar();
+    http.expectOne({ method: 'POST', url: '/api/establishments' }).flush(
+      { id: 7, name: 'Gym Norte' },
+      { status: 201, statusText: 'Created' }
+    );
+    http.expectOne({ method: 'GET', url: '/api/establishments' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const enlace = el().querySelector<HTMLAnchorElement>('a[href*="/administrador"]')!;
+    expect(enlace.textContent).toContain('Asignar administrador a Gym Norte');
+    expect(enlace.getAttribute('href')).toContain('org=7');
+  });
+});
+
+describe('EstablecimientosComponent (desde el panel de Plataforma)', () => {
+  async function montar(query: Record<string, string>) {
+    document.cookie = 'XSRF-TOKEN=abc; path=/';
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (k: string) => query[k] ?? null } } } }
+      ]
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(EstablecimientosComponent);
+    fixture.detectChanges();
+    http
+      .expectOne({ method: 'GET', url: '/api/establishments' })
+      .flush([{ id: 4, name: 'Iron Peak', contactEmail: 'a@b.co', timezone: 'America/Bogota', active: true, branchCount: 1, clientCount: 2 }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('M02: ?nuevo=1 abre directamente el formulario de creación', async () => {
+    const el = await montar({ nuevo: '1' });
+    expect(el.querySelector('form h2')!.textContent).toContain('Nuevo gimnasio');
+  });
+
+  it('M02: ?editar=<id> abre la edición de ese gimnasio', async () => {
+    const el = await montar({ editar: '4' });
+    expect(el.querySelector('form h2')!.textContent).toContain('Editar gimnasio');
+    expect(el.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe('Iron Peak');
+  });
+
+  it('sin parámetros el formulario no se abre', async () => {
+    const el = await montar({});
+    expect(el.querySelector('form')).toBeNull();
   });
 });

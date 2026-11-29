@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { AsignacionesComponent } from './asignaciones.component';
 
 const entrenador = { memberId: 10, name: 'Ana Ruiz', specialty: 'Fuerza', activeStudents: 1 };
@@ -23,9 +24,15 @@ describe('AsignacionesComponent', () => {
     fixture.detectChanges();
   }
 
-  async function montar(lista: object[] = [asignacion]) {
+  async function montar(lista: object[] = [asignacion], params: Record<string, string> = {}) {
     document.cookie = 'XSRF-TOKEN=abc; path=/';
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(params) } } }
+      ]
+    });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AsignacionesComponent);
     fixture.detectChanges();
@@ -49,6 +56,12 @@ describe('AsignacionesComponent', () => {
     expect(el().textContent).toContain('Ana Ruiz');
     expect(el().textContent).toContain('Luis Gómez');
     expect(el().textContent).toContain('Retirar');
+  });
+
+  it('G02: si llega ?cliente=<id>&q=<documento> desde la ficha, el cliente viene seleccionado', async () => {
+    await montar([asignacion], { cliente: String(cliente.memberId), q: String(cliente.documentNumber) });
+    const select = el().querySelector<HTMLSelectElement>('select[name="cliente"]')!;
+    expect(select.selectedOptions[0].textContent).toContain(String(cliente.documentNumber));
   });
 
   it('avisa cuando no hay alumnos asignados', async () => {
@@ -76,7 +89,7 @@ describe('AsignacionesComponent', () => {
     http.expectOne({ method: 'GET', url: '/api/trainers' }).flush([entrenador]);
     http.expectOne((r) => r.url === '/api/trainer-assignments').flush([asignacion]);
     await estabilizar();
-    expect(el().querySelector('[role="status"]')?.textContent).toContain('Luis Gómez ahora es alumno de Ana Ruiz');
+    expect(el().querySelector('[role="status"]')?.textContent).toContain('Luis Gómez ahora entrena con Ana Ruiz');
   });
 
   it('muestra el error del servidor si el cliente ya estaba asignado', async () => {
