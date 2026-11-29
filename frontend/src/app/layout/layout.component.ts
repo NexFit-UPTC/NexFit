@@ -41,6 +41,7 @@ export const GRUPOS: Grupo[] = [
     opciones: [
       { ruta: '/panel', titulo: 'Panel' },
       { ruta: '/personal', titulo: 'Personal y roles' },
+      { ruta: '/alumnos', titulo: 'Alumnos' },
       { ruta: '/clases', titulo: 'Clases y horarios' },
       { ruta: '/equipos', titulo: 'Equipos' },
       { ruta: '/membresias', titulo: 'Membresías y pagos' },
@@ -57,6 +58,7 @@ export const GRUPOS: Grupo[] = [
     opciones: [
       { ruta: '/recepcion', titulo: 'Recepción' },
       { ruta: '/clientes', titulo: 'Clientes' },
+      { ruta: '/alumnos', titulo: 'Alumnos' },
       { ruta: '/membresias', titulo: 'Membresías y pagos' }, // NEX-153: se une con /pagos (lo usa también el Administrador)
       { ruta: '/clases', titulo: 'Clases y reservas' },
       { ruta: '/equipos', titulo: 'Equipos' }
@@ -128,6 +130,7 @@ const ICONOS: Record<string, string[]> = {
   '/mis-alumnos': ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M22 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
   '/personal': ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M22 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
   '/clientes': ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M22 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
+  '/alumnos': ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M22 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
   '/ejercicios': ['M6 7v10', 'M18 7v10', 'M3 10v4', 'M21 10v4', 'M6 12h12'],
   '/recepcion': ['M15 3h4v18h-4', 'M10 17l5-5-5-5', 'M15 12H3'],
   '/membresias': ['M2 5h20v14H2z', 'M2 10h20'],

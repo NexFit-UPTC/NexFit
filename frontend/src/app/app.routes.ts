@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/admin.guard';
 import { gestionGuard } from './core/personal-gestion.guard';
-import { asignacionesGuard, clienteGuard, entrenadorGuard, rutinasGuard } from './core/asignaciones.guard';
+import { asignacionesGuard, auditoriaGuard, clasesGuard, clienteGuard, entrenadorGuard, rutaAjenaGuard, rutinasGuard } from './core/asignaciones.guard';
 import { destinoPorRol } from './core/destino-por-rol';
 import { entrenandoGuard } from './core/entrenando.guard';
 import { inicioGuard } from './core/inicio.guard';
@@ -45,7 +45,7 @@ export const routes: Routes = [
       { path: 'establecimientos', loadComponent: () => import('./pages/establecimientos.component').then((m) => m.EstablecimientosComponent), canActivate: [masterGuard] },
       { path: 'eps', loadComponent: () => import('./pages/eps.component').then((m) => m.EpsComponent), canActivate: [masterGuard] },
       { path: 'administrador', loadComponent: () => import('./pages/administrador.component').then((m) => m.AdministradorComponent), canActivate: [masterGuard] },
-      { path: 'auditoria', loadComponent: () => import('./pages/auditoria.component').then((m) => m.AuditoriaComponent) },
+      { path: 'auditoria', loadComponent: () => import('./pages/auditoria.component').then((m) => m.AuditoriaComponent), canActivate: [auditoriaGuard] },
       // «Planes y sedes» es una sola pantalla (mockup 22): la URL vieja redirige.
       { path: 'sedes', redirectTo: 'planes', pathMatch: 'full' },
       { path: 'personal', loadComponent: () => import('./pages/personal.component').then((m) => m.PersonalComponent), canActivate: [adminGuard] },
@@ -54,7 +54,7 @@ export const routes: Routes = [
       { path: 'clientes', loadComponent: () => import('./pages/clientes.component').then((m) => m.ClientesComponent), canActivate: [staffGuard] },
       { path: 'membresias', loadComponent: () => import('./pages/membresias.component').then((m) => m.MembresiasComponent), canActivate: [gestionGuard] },
       { path: 'pagos', loadComponent: () => import('./pages/pagos.component').then((m) => m.PagosComponent) },
-      { path: 'clases', loadComponent: () => import('./pages/clases.component').then((m) => m.ClasesComponent) },
+      { path: 'clases', loadComponent: () => import('./pages/clases.component').then((m) => m.ClasesComponent), canActivate: [clasesGuard] },
       { path: 'equipos', loadComponent: () => import('./pages/equipos.component').then((m) => m.EquiposComponent), canActivate: [equiposGuard] },
       { path: 'alumnos', loadComponent: () => import('./pages/asignaciones.component').then((m) => m.AsignacionesComponent), canActivate: [asignacionesGuard] },
       { path: 'mis-alumnos', loadComponent: () => import('./pages/mis-alumnos.component').then((m) => m.MisAlumnosComponent), canActivate: [entrenadorGuard] },
@@ -79,5 +79,8 @@ export const routes: Routes = [
       }
     ]
   },
-  { path: '**', redirectTo: '' }
+  // /admin y /master no son pantallas: sin sesión llevan a /login (sessionGuard); con sesión, aviso y «Mi perfil».
+  { path: 'admin', loadComponent: () => import('./pages/no-encontrada.component').then((m) => m.NoEncontradaComponent), canActivate: [sessionGuard, rutaAjenaGuard] },
+  { path: 'master', loadComponent: () => import('./pages/no-encontrada.component').then((m) => m.NoEncontradaComponent), canActivate: [sessionGuard, rutaAjenaGuard] },
+  { path: '**', loadComponent: () => import('./pages/no-encontrada.component').then((m) => m.NoEncontradaComponent), data: { public: true } }
 ];

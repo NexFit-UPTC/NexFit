@@ -25,6 +25,11 @@ import { CambiarContrasenaComponent } from './cambiar-contrasena.component';
         <h1>Mi perfil</h1>
       </div>
 
+      <section class="nf-tarjeta tarjeta" aria-labelledby="t-estado">
+        <h2 id="t-estado">Tu estado</h2>
+        <p>Todavía no estás afiliado a ningún gimnasio. Cuando recepción te afilie, aquí verás tus datos de salud y de contacto.</p>
+      </section>
+
       <section class="nf-tarjeta tarjeta" aria-labelledby="t-salud">
         <h2 id="t-salud">EPS y contacto de emergencia</h2>
         <p>Se completan dentro de cada gimnasio. Cuando te afilien en recepción podrás llenarlos aquí, en Mi perfil.</p>
