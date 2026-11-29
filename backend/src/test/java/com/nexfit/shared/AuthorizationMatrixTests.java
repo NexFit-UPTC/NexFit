@@ -312,6 +312,10 @@ class AuthorizationMatrixTests {
                 list.add(gated("POST /auth/users/{userId}/password-reset", roles(Rol.MASTER, Rol.ADMIN, Rol.STAFF),
                                 c -> "/auth/users/" + c.userB() + "/password-reset", null,
                                 byPath("/auth/users/%d/password-reset", c -> c.userB(), null, NOT_FOUND)));
+                // La compuerta es la misma que password-reset (CONTRASENAS/RESTABLECER); el handler limita a Master
+                // (404 para Administrador y Staff, igual que una cuenta inexistente). NEX-163.
+                list.add(gated("GET /auth/users/lookup", roles(Rol.MASTER, Rol.ADMIN, Rol.STAFF),
+                                "/auth/users/lookup?email=nadie-matriz@nexfit.test", null));
                 list.add(any("POST /auth/logout", "/auth/logout", c -> null, null, true));
                 list.add(any("GET /me", "/me", c -> null, null, false));
                 list.add(any("PATCH /me", "/me", c -> "{\"phone\":\"3001112233\"}", null, false));
