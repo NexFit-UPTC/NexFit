@@ -282,7 +282,7 @@ function aMs(fecha: string): number {
                 }
                 @if (entrada(); as i) {
                   <div class="confirmacion" role="status">
-                    Entrada registrada · {{ i.checkInAt | date: 'HH:mm' : 'America/Bogota' }} · {{ i.branchName }}
+                    Entrada registrada · {{ i.checkInAt | date: 'HH:mm' : '-0500' }} · {{ i.branchName }}
                   </div>
                 } @else {
                   <button type="button" class="nf-boton" [disabled]="registrando() || cargandoMembresia()" (click)="registrar()">
@@ -342,7 +342,7 @@ function aMs(fecha: string): number {
                     @for (i of abiertas(); track i.id) {
                       <li>
                         <strong>{{ i.memberName }}</strong>
-                        <span class="nf-ayuda"> · {{ i.branchName }} · desde {{ i.checkInAt | date: 'HH:mm' : 'America/Bogota' }}</span>
+                        <span class="nf-ayuda"> · {{ i.branchName }} · desde {{ i.checkInAt | date: 'HH:mm' : '-0500' }}</span>
                       </li>
                     }
                   </ul>
@@ -373,7 +373,7 @@ function aMs(fecha: string): number {
                     <span>
                       <strong>{{ i.memberName }}</strong>
                       <span class="nf-ayuda">
-                        Registró: {{ i.registeredByName ?? 'él mismo' }} · {{ i.checkInAt | date: 'HH:mm' : 'America/Bogota' }}
+                        Registró: {{ i.registeredByName ?? 'él mismo' }} · {{ i.checkInAt | date: 'HH:mm' : '-0500' }}
                       </span>
                     </span>
                     @if (i.checkOutAt === null) {
@@ -381,7 +381,7 @@ function aMs(fecha: string): number {
                         Registrar salida
                       </button>
                     } @else {
-                      <span class="nf-ayuda">Salió {{ i.checkOutAt | date: 'HH:mm' : 'America/Bogota' }}</span>
+                      <span class="nf-ayuda">Salió {{ i.checkOutAt | date: 'HH:mm' : '-0500' }}</span>
                     }
                   </li>
                 }

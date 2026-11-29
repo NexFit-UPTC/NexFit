@@ -224,7 +224,7 @@ function sumarDias(fecha: string, dias: number): string {
             <ul class="clases">
               @for (c of clases(); track c.id) {
                 <li>
-                  <span class="hora">{{ c.startsAt | date: 'HH:mm' : 'America/Bogota' }}</span>
+                  <span class="hora">{{ c.startsAt | date: 'HH:mm' : '-0500' }}</span>
                   <span>
                     <strong>{{ c.name }}</strong>
                     <span class="nf-ayuda">{{ c.branchName }} · {{ c.confirmedBookings }}/{{ c.capacity }} reservas</span>
