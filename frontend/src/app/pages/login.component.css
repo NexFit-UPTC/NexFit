@@ -1,3 +1,9 @@
+/*
+ * Piloto de diseño (rama feat/ui-design-system): /login alineado al mini sistema de
+ * diseño de styles.css. Solo este archivo: sin tokens nuevos, sin dependencias, sin
+ * cambios de estructura, textos ni lógica. La entrada reutiliza los keyframes
+ * `nf-aparecer` del sistema y se apaga con `prefers-reduced-motion`.
+ */
 .encabezado {
   display: grid;
   gap: var(--espacio-2);
@@ -53,16 +59,25 @@ form {
   border-radius: var(--radio);
   transform: translateY(-50%);
   cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .ojo:hover {
   color: var(--texto);
+  background: color-mix(in srgb, var(--texto) 6%, transparent);
+}
+
+.ojo:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--acento) 55%, transparent);
+  outline-offset: 0;
 }
 
 .separador {
   display: flex;
   align-items: center;
-  gap: var(--espacio-12, 12px);
+  gap: var(--espacio-12);
   margin: 0;
   font-size: 0.8125rem;
   color: var(--texto-suave);
@@ -79,21 +94,34 @@ form {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--espacio-12, 12px);
+  gap: var(--espacio-12);
   min-height: 52px;
   padding: 10px 20px;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 700;
   color: var(--texto);
   text-decoration: none;
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: var(--radio);
   box-shadow: var(--sombra);
-  transition: border-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .google:hover {
   border-color: var(--texto-suave);
+  transform: translateY(-1px);
+}
+
+.google:active {
+  transform: translateY(0);
+}
+
+.google:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--acento) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .pie {
@@ -105,4 +133,28 @@ form {
 
 .pie a {
   font-weight: 600;
+}
+
+/* Una sola entrada deliberada para la columna: los bloques aparecen juntos con el
+ * patrón del sistema (mismo keyframe y duración que `.nf-pagina`). */
+.encabezado,
+.aviso,
+.nf-alerta,
+.google,
+.separador,
+form,
+.pie {
+  animation: nf-aparecer 0.28s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .encabezado,
+  .aviso,
+  .nf-alerta,
+  .google,
+  .separador,
+  form,
+  .pie {
+    animation: none;
+  }
 }
