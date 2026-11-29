@@ -99,7 +99,7 @@ export class AuditoriaComponent implements OnInit {
 
   protected detalle(e: EventoAuditoria): string {
     const reason = e.metadata['reason'];
-    return typeof reason === 'string' ? reason : '';
+    return typeof reason === 'string' && reason.trim() ? reason : '—';
   }
 
   protected cambiar(cambio: { tipo?: string; desde?: string; hasta?: string }) {

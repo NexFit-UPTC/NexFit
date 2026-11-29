@@ -61,6 +61,23 @@ describe('MembresiasComponent', () => {
     expect(filas[2].textContent).toContain('Viaje');
   });
 
+  it('NEX-159: una vencida no se renueva: ofrece contratar una nueva y explica la regla; Suspender y Cancelar siguen (el API las acepta)', async () => {
+    montar(['staff']);
+    await cargar([vigente, vencida]);
+    const filas = el().querySelectorAll('tbody tr');
+    expect(filas[1].textContent).not.toContain('Renovar');
+    expect(filas[1].textContent).toContain('Contrata una nueva membresía');
+    expect(filas[1].textContent).toContain('Solo se renueva una membresía vigente');
+    expect(filas[1].textContent).toContain('Suspender');
+    expect(filas[0].textContent).not.toContain('Solo se renueva');
+    TestBed.resetTestingModule();
+
+    montar(['admin']);
+    await cargar([vencida]);
+    expect(el().textContent).toContain('Solo se renueva una membresía vigente');
+    expect(el().textContent).not.toContain('Contrata una nueva membresía');
+  });
+
   it('el Staff puede renovar una vigente; el Administrador no ve renovar ni contratar', async () => {
     montar(['staff']);
     await cargar([vigente, vencida]);

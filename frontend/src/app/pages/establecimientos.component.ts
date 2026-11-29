@@ -19,13 +19,13 @@ const FORMATO_CORREO = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
   template: `
     <section class="nf-pagina">
       <div class="nf-cabecera">
-        <h1>Establecimientos</h1>
-        <button type="button" class="nf-boton" (click)="nuevo()">Crear establecimiento</button>
+        <h1>Gimnasios</h1>
+        <button type="button" class="nf-boton" (click)="nuevo()">Crear gimnasio</button>
       </div>
 
     @if (formulario(); as f) {
       <form class="nf-tarjeta nf-formulario" (ngSubmit)="guardar()" novalidate>
-        <h2>{{ editandoId() === null ? 'Nuevo establecimiento' : 'Editar establecimiento' }}</h2>
+        <h2>{{ editandoId() === null ? 'Nuevo gimnasio' : 'Editar gimnasio' }}</h2>
         <label class="nf-campo">
           Nombre
           <input class="nf-entrada" name="name" [(ngModel)]="f.name" />
@@ -66,7 +66,7 @@ const FORMATO_CORREO = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
     @if (cargando()) {
       <p class="nf-ayuda">Cargando…</p>
     } @else if (lista().length === 0) {
-      <p class="nf-vacio">No hay establecimientos.</p>
+      <p class="nf-vacio">No hay gimnasios.</p>
     } @else {
       <div class="nf-tabla-envoltorio">
       <table class="nf-tabla">

@@ -84,7 +84,7 @@ describe('ClasesComponent', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
   const boton = (texto: string) =>
-    Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === texto);
+    Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.replace(/[‹›]/g, '').trim() === texto);
 
   async function estabilizar() {
     await fixture.whenStable();
@@ -212,7 +212,7 @@ describe('ClasesComponent', () => {
 
   it('dibuja la semana: días en columnas, horas en filas, entrenador, cupos, «Llena» y «Cancelada»', async () => {
     await montarAdmin([clase, llena], [cancelada]);
-    expect(el().textContent).toContain('Semana del 9 al 14 de noviembre');
+    expect(el().textContent).toContain('Semana del 9 al 15 de noviembre'); // NEX-159: el rótulo incluye siempre el domingo
     const columnas = Array.from(el().querySelectorAll('thead th')).map((t) => t.textContent!.trim());
     expect(columnas).toEqual(['Hora', 'Lun 9', 'Mar 10', 'Mié 11', 'Jue 12', 'Vie 13', 'Sáb 14']);
     expect(el().querySelector('th[aria-current="date"]')!.textContent).toContain('Mar 10');
@@ -292,15 +292,17 @@ describe('ClasesComponent', () => {
     expect(el().querySelectorAll('button.clase')).toHaveLength(2);
   });
 
-  it('«Semana siguiente» y «Hoy» mueven la semana y vuelven a pedirla', async () => {
+  it('«Semana siguiente» y «Esta semana» (con texto visible) mueven la semana y vuelven a pedirla', async () => {
     await montarAdmin();
-    boton('›')!.click();
+    boton('Semana siguiente')!.click();
     const siguiente = http.expectOne((r) => r.params.get('status') === 'scheduled');
     expect(siguiente.request.params.get('from')).toBe('2026-11-16T05:00:00.000Z');
     siguiente.flush(pagina([]));
     http.expectOne((r) => r.params.get('status') === 'cancelled').flush(pagina([]));
     await estabilizar();
-    boton('Hoy')!.click();
+    boton('Esta semana')!.click();
+    // NEX-159: «Semana anterior» también tiene texto, no solo el símbolo.
+    expect(boton('Semana anterior')).toBeTruthy();
     expect(http.expectOne((r) => r.params.get('status') === 'scheduled').request.params.get('from')).toBe(
       '2026-11-09T05:00:00.000Z'
     );

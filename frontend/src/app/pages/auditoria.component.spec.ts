@@ -52,6 +52,8 @@ describe('AuditoriaComponent', () => {
     expect(filas[0].textContent).toContain('Error de registro');
     expect(filas[1].textContent).toContain('Inicio de sesión');
     expect(filas[1].textContent).toContain('Sistema');
+    // NEX-159: un Detalle vacío se muestra como «—», no como una celda en blanco.
+    expect(filas[1].querySelectorAll('td')[4].textContent?.trim()).toBe('—');
   });
 
   it('filtra por tipo y fechas', async () => {

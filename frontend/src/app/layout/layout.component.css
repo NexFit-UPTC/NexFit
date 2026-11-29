@@ -17,8 +17,26 @@
   border-right: 1px solid var(--lateral-borde);
 }
 
-.marca {
+.alternar {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 var(--espacio-2);
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.alternar:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.icono {
+  flex: none;
 }
 
 .rol {
@@ -70,16 +88,26 @@ nav {
 
 .grupo-titulo {
   margin: 0;
-  padding: 0 18px var(--espacio-1);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  padding: var(--espacio-3) 18px var(--espacio-1);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--lateral-suave);
+  border-top: 1px solid var(--lateral-borde);
+  pointer-events: none;
+  user-select: none;
+}
+
+.grupo.cuenta {
+  padding-top: var(--espacio-2);
+  border-top: 1px solid var(--lateral-borde);
 }
 
 nav a {
   display: flex;
   align-items: center;
+  gap: var(--espacio-12, 12px);
   min-height: 44px;
   padding: 0 18px;
   color: var(--lateral-suave);
@@ -160,8 +188,11 @@ nav a.activa {
 }
 
 .salir {
-  min-height: 32px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  min-height: 44px;
+  padding: 0 var(--espacio-1);
   font: inherit;
   font-size: 0.8125rem;
   color: var(--lateral-suave);
@@ -179,6 +210,46 @@ nav a.activa {
 main {
   margin-left: 260px;
   padding: var(--espacio-4) 40px 64px;
+}
+
+:host(.contraido) .rol,
+:host(.contraido) .gimnasio,
+:host(.contraido) .sede,
+:host(.contraido) .gimnasio-selector,
+:host(.contraido) .grupo-titulo,
+:host(.contraido) .datos {
+  display: none;
+}
+
+:host(.contraido) .texto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:host(.contraido) nav a,
+:host(.contraido) .salir,
+:host(.contraido) .perfil-enlace {
+  justify-content: center;
+  padding: 0;
+}
+
+@media (min-width: 721px) {
+  :host(.contraido) .lateral {
+    width: 76px;
+    padding-inline: var(--espacio-2);
+  }
+
+  :host(.contraido) main {
+    margin-left: 76px;
+  }
+
+  :host(.contraido) .usuario {
+    padding: var(--espacio-2) 0;
+  }
 }
 
 /* En pantallas angostas la sidebar pasa a la parte superior (nunca a una barra inferior). */

@@ -10,17 +10,28 @@ const titulos = (roles: string[]) => menuParaRoles(roles).flatMap((g) => g.opcio
 const rutas = (roles: string[]) => menuParaRoles(roles).flatMap((g) => g.opciones.map((o) => o.ruta));
 
 describe('menuParaRoles (menú lateral por rol)', () => {
-  it('el Cliente ve Inicio, Rutinas, Clases y reservas, Mi progreso y Perfil, sin código de ingreso', () => {
-    expect(titulos(['client'])).toEqual(['Inicio', 'Rutinas', 'Clases y reservas', 'Mi progreso', 'Perfil']);
+  it('el Cliente ve Inicio, Rutinas, Clases y reservas, Mi progreso y Mi perfil, sin código de ingreso', () => {
+    expect(titulos(['client'])).toEqual(['Inicio', 'Rutinas', 'Clases y reservas', 'Mi progreso', 'Mi perfil']);
     expect(rutas(['client'])).toEqual(['/inicio', '/rutinas', '/clases-reservas', '/progreso', '/mi-perfil']);
   });
 
-  it('el Entrenador ve Mis alumnos, Rutinas, Mis clases, Ejercicios y Perfil', () => {
-    expect(titulos(['trainer'])).toEqual(['Mis alumnos', 'Rutinas', 'Mis clases', 'Ejercicios', 'Perfil']);
+  it('el Entrenador ve Mis alumnos, Rutinas, Mis clases, Ejercicios y Mi perfil', () => {
+    expect(titulos(['trainer'])).toEqual(['Mis alumnos', 'Rutinas', 'Mis clases', 'Ejercicios', 'Mi perfil']);
   });
 
-  it('Recepción ve Recepción, Clientes, Membresías y pagos, Clases y reservas y Equipos', () => {
-    expect(titulos(['staff'])).toEqual(['Recepción', 'Clientes', 'Membresías y pagos', 'Clases y reservas', 'Equipos']);
+  it('Recepción ve Recepción, Clientes, Membresías y pagos, Clases y reservas, Equipos y Mi perfil', () => {
+    expect(titulos(['staff'])).toEqual(['Recepción', 'Clientes', 'Membresías y pagos', 'Clases y reservas', 'Equipos', 'Mi perfil']);
+  });
+
+  it('NEX-159: todos los roles tienen «Mi perfil», siempre en el último lugar y en su propio grupo sin rótulo', () => {
+    for (const rol of ['master', 'admin', 'staff', 'trainer', 'client']) {
+      const grupos = menuParaRoles([rol]);
+      const ultimo = grupos[grupos.length - 1];
+      expect(ultimo.esCuenta).toBe(true);
+      expect(ultimo.opciones.map((o) => o.titulo)).toEqual(['Mi perfil']);
+      expect(ultimo.opciones[0].ruta).toBe('/mi-perfil');
+      expect(rutas([rol]).filter((r) => r === '/mi-perfil')).toHaveLength(1);
+    }
   });
 
   it('Recepción abre su pantalla propia y la lista de Clientes; el Entrenador no cambia de rutas (NEX-152)', () => {
@@ -36,6 +47,7 @@ describe('menuParaRoles (menú lateral por rol)', () => {
     ]);
     expect(grupos[1].titulo).toBe('Configuración');
     expect(grupos[1].opciones.map((o) => o.titulo)).toEqual(['Auditoría', 'Apariencia']);
+    expect(grupos[2].esCuenta).toBe(true);
   });
 
   it('el Administrador no tiene «Clientes» en el menú: /clientes es solo de Recepción (NEX-153)', () => {
@@ -45,15 +57,15 @@ describe('menuParaRoles (menú lateral por rol)', () => {
 
   it('el Administrador abre «Membresías y pagos» y «Planes y sedes» en una sola ruta cada una (NEX-153)', () => {
     expect(rutas(['admin'])).toEqual([
-      '/panel', '/personal', '/clases', '/equipos', '/membresias', '/planes', '/auditoria', '/apariencia'
+      '/panel', '/personal', '/clases', '/equipos', '/membresias', '/planes', '/auditoria', '/apariencia', '/mi-perfil'
     ]);
     expect(rutas(['admin'])).not.toContain('/sedes');
     expect(rutas(['admin'])).not.toContain('/pagos');
   });
 
   it('el menú de Recepción y el del Master no cambian con la pantalla del Administrador (NEX-153)', () => {
-    expect(rutas(['staff'])).toEqual(['/recepcion', '/clientes', '/membresias', '/clases', '/equipos']);
-    expect(rutas(['master'])).toEqual(['/panel', '/establecimientos', '/eps', '/auditoria']);
+    expect(rutas(['staff'])).toEqual(['/recepcion', '/clientes', '/membresias', '/clases', '/equipos', '/mi-perfil']);
+    expect(rutas(['master'])).toEqual(['/panel', '/establecimientos', '/eps', '/auditoria', '/mi-perfil']);
   });
 
   it('un Administrador que también es Recepción ve cada ruta una sola vez (NEX-153)', () => {
@@ -64,17 +76,17 @@ describe('menuParaRoles (menú lateral por rol)', () => {
   });
 
   it('el Master ve Plataforma, Gimnasios, Catálogo de EPS y Auditoría', () => {
-    expect(titulos(['master'])).toEqual(['Plataforma', 'Gimnasios', 'Catálogo de EPS', 'Auditoría']);
+    expect(titulos(['master'])).toEqual(['Plataforma', 'Gimnasios', 'Catálogo de EPS', 'Auditoría', 'Mi perfil']);
   });
 
   it('con varios roles hay un grupo por rol y ninguna ruta se repite', () => {
     const grupos = menuParaRoles(['staff', 'trainer']);
-    expect(grupos.map((g) => g.titulo)).toEqual(['Recepción', 'Entrenador']);
+    expect(grupos.map((g) => g.titulo)).toEqual(['Recepción', 'Entrenador', 'Cuenta']);
     const todas = rutas(['staff', 'trainer']);
     expect(new Set(todas).size).toBe(todas.length);
     // /clases la aporta Recepción; el Entrenador no la repite.
     expect(todas.filter((r) => r === '/clases')).toHaveLength(1);
-    expect(grupos[1].opciones.map((o) => o.titulo)).toEqual(['Mis alumnos', 'Rutinas', 'Ejercicios', 'Perfil']);
+    expect(grupos[1].opciones.map((o) => o.titulo)).toEqual(['Mis alumnos', 'Rutinas', 'Ejercicios']);
   });
 
   it('cada opción apunta a una ruta única dentro de su grupo y ningún rol ve opciones de otro', () => {
@@ -124,7 +136,7 @@ describe('LayoutComponent', () => {
     await montar(['client']);
 
     const enlaces = Array.from(el().querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(enlaces).toEqual(['Inicio', 'Rutinas', 'Clases y reservas', 'Mi progreso', 'Perfil']);
+    expect(enlaces).toEqual(['Inicio', 'Rutinas', 'Clases y reservas', 'Mi progreso', 'Mi perfil']);
     expect(el().querySelector('.rol')?.textContent).toContain('Cliente');
     expect(el().querySelector('.gimnasio')?.textContent).toContain('Iron Valle');
     const perfil = el().querySelector<HTMLAnchorElement>('a.perfil-enlace');
@@ -157,6 +169,38 @@ describe('LayoutComponent', () => {
       { id: 2, name: 'Norte', city: 'Duitama', active: true }
     ]);
     expect(el().querySelector('.sede')).toBeNull();
+  });
+
+  it('NEX-159: el botón del logo contrae el menú a íconos, es accesible y recuerda el estado', async () => {
+    localStorage.removeItem('nexfit.menu-contraido');
+    await montar(['client']);
+    const boton = el().querySelector<HTMLButtonElement>('button.alternar')!;
+    expect(boton.getAttribute('aria-expanded')).toBe('true');
+    expect(boton.getAttribute('aria-label')).toBe('Contraer menú lateral');
+    expect(el().classList.contains('contraido')).toBe(false);
+
+    boton.click();
+    fixture.detectChanges();
+    expect(boton.getAttribute('aria-expanded')).toBe('false');
+    expect(boton.getAttribute('aria-label')).toBe('Expandir menú lateral');
+    expect(el().classList.contains('contraido')).toBe(true);
+    expect(localStorage.getItem('nexfit.menu-contraido')).toBe('1');
+    // Cada enlace conserva su nombre accesible y su ícono.
+    expect(el().querySelectorAll('nav a svg.icono')).toHaveLength(5);
+    expect(el().querySelector('nav a')?.getAttribute('title')).toBe('Inicio');
+
+    boton.click();
+    fixture.detectChanges();
+    expect(localStorage.getItem('nexfit.menu-contraido')).toBe('0');
+    localStorage.removeItem('nexfit.menu-contraido');
+  });
+
+  it('NEX-159: el estado contraído guardado se restaura al abrir', async () => {
+    localStorage.setItem('nexfit.menu-contraido', '1');
+    await montar(['client']);
+    expect(el().classList.contains('contraido')).toBe(true);
+    expect(el().querySelector('button.alternar')?.getAttribute('aria-expanded')).toBe('false');
+    localStorage.removeItem('nexfit.menu-contraido');
   });
 
   it('marca con aria-current="page" solo la opción activa', async () => {
