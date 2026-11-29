@@ -221,6 +221,14 @@ describe('ProgresoComponent', () => {
     expect(el().querySelector('[data-testid="peso-actual"]')?.textContent).toContain('64.2');
   });
 
+  it('si supera la meta semanal dice «Meta cumplida» y no «7 / 3»', async () => {
+    await montar([], { ...progreso, weeklyGoal: 3, weekCount: 7 }, []);
+    const semana = el().querySelector('[data-testid="semana"]')!.textContent!;
+    expect(semana).toContain('Meta cumplida');
+    expect(semana).not.toContain('7 / 3');
+    expect(el().textContent).toContain('7 entrenamientos esta semana');
+  });
+
   it('invita a empezar cuando la racha es cero y no hay meta', async () => {
     await montar([], { ...progreso, streak: 0, weeklyGoal: null, weekCount: 0, totalWorkouts: 0 }, []);
     expect(el().textContent).toContain('Entrena hoy para empezar una racha');

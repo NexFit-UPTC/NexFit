@@ -61,11 +61,12 @@ const GRUPOS = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Piernas', 'Core', 'Car
               <p class="nf-error-campo" role="alert">{{ errores()['description'] }}</p>
             }
             <label>
-              Imagen (dirección https://…, opcional)
-              <input name="imagen" [(ngModel)]="f.imageUrl" />
+              Foto del ejercicio (opcional)
+              <input name="imagen" placeholder="https://…" [(ngModel)]="f.imageUrl" />
             </label>
             <p class="nf-ayuda">
-              Usa la ruta de un archivo del proyecto (por ejemplo /img/ejemplo.jpg) o una dirección https://.
+              Pega el enlace de una foto que esté en internet (empieza por https://). Si lo dejas vacío, se usa una imagen
+              según el grupo muscular.
             </p>
             @if (f.imageUrl.trim()) {
               <img class="nf-vista-previa" [src]="f.imageUrl.trim()" alt="Vista previa de la imagen" />

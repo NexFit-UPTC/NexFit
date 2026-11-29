@@ -110,9 +110,11 @@ const RANGOS = [
           </div>
           <div class="nf-indicador">
             <span class="nf-indicador-valor" data-testid="semana">
-              {{ p.weekCount }}{{ p.weeklyGoal ? ' / ' + p.weeklyGoal : '' }}
+              {{ p.weeklyGoal && p.weekCount >= p.weeklyGoal ? 'Meta cumplida' : p.weekCount + (p.weeklyGoal ? ' / ' + p.weeklyGoal : '') }}
             </span>
-            <span class="nf-indicador-nombre">entrenamientos esta semana</span>
+            <span class="nf-indicador-nombre">
+              {{ p.weeklyGoal && p.weekCount >= p.weeklyGoal ? p.weekCount + ' entrenamientos esta semana' : 'entrenamientos esta semana' }}
+            </span>
             <span class="nf-ayuda">
               Del {{ p.weekStart | date: 'dd/MM' }} al {{ p.weekEnd | date: 'dd/MM' }}
             </span>

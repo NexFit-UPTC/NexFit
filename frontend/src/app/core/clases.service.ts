@@ -28,6 +28,7 @@ export interface PaginaClases {
 
 export interface FiltroClases {
   branchId?: number;
+  trainerMemberId?: number;
   from?: string;
   to?: string;
   status?: 'scheduled' | 'cancelled';
@@ -52,6 +53,7 @@ export class ClasesService {
   listar(filtro: FiltroClases = {}): Observable<PaginaClases> {
     let params = new HttpParams();
     if (filtro.branchId !== undefined) params = params.set('branchId', filtro.branchId);
+    if (filtro.trainerMemberId !== undefined) params = params.set('trainerMemberId', filtro.trainerMemberId);
     if (filtro.from) params = params.set('from', filtro.from);
     if (filtro.to) params = params.set('to', filtro.to);
     if (filtro.status) params = params.set('status', filtro.status);
