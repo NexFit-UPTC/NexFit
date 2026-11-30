@@ -824,6 +824,9 @@ textarea.nf-entrada {
 
 /* Tablas */
 .nf-tabla-envoltorio {
+  /* Sin esto, el texto «solo-lectores» (position: absolute) de una celda se ubica respecto de la página y la ensancha
+     aunque la tabla se desplace dentro del envoltorio (RNF-12). */
+  position: relative;
   overflow-x: auto;
   background: var(--superficie);
   border: 1px solid var(--borde);
@@ -1184,4 +1187,24 @@ a.nf-indicador:focus-visible {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/*
+ * Celular (RNF-12: usable hasta 360 px sin desplazamiento horizontal de la página). Las tablas que no están dentro de
+ * `.nf-tabla-envoltorio` se vuelven su propio contenedor con desplazamiento lateral; así ninguna estira la página.
+ * Los enlaces sueltos dentro de un párrafo de ayuda ganan área táctil sin cambiar su aspecto.
+ */
+@media (max-width: 720px) {
+  :not(.nf-tabla-envoltorio) > table.nf-tabla {
+    display: block;
+    position: relative;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .nf-ayuda > a {
+    display: inline-block;
+    padding-block: 10px;
+  }
 }

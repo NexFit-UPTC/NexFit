@@ -1,6 +1,6 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, Establecimiento } from '../core/auth.service';
 import { SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
@@ -230,6 +230,14 @@ export class LayoutComponent {
   protected readonly sede = signal<string | null>(null);
 
   constructor() {
+    // En el celular las secciones van en una fila que se desplaza de lado: la activa siempre queda a la vista.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const sub = inject(Router).events.subscribe((ev) => {
+      if (!(ev instanceof NavigationEnd) || typeof window === 'undefined' || window.innerWidth > 720) return;
+      requestAnimationFrame(() => host.querySelector('nav a.activa')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }));
+    });
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+
     effect(() => {
       const activo = this.sesion.establecimiento();
       if (activo && this.sesion.estado() === 'activa') {

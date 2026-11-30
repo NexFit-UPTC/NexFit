@@ -252,36 +252,142 @@ main {
   }
 }
 
-/* En pantallas angostas la sidebar pasa a la parte superior (nunca a una barra inferior). */
+/*
+ * En pantallas angostas la sidebar pasa a la parte superior (nunca a una barra inferior). Es una barra compacta y fija
+ * de unos 100 px: marca, rol y gimnasio en una fila con el avatar y «Salir»; debajo, las secciones en una fila que se
+ * desplaza de lado. «Mi perfil» se abre desde el avatar. Antes ocupaba ~340 px (40 % de la pantalla de un celular).
+ */
 @media (max-width: 720px) {
   .lateral {
-    position: static;
+    position: sticky;
+    inset: 0 0 auto;
+    z-index: 20;
     width: auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'marca rol usuario'
+      'marca gimnasio usuario'
+      'nav nav nav';
+    align-items: center;
+    column-gap: var(--espacio-2);
+    row-gap: 0;
+    padding: var(--espacio-2) var(--espacio-3) var(--espacio-2);
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--lateral-borde);
+    box-shadow: var(--sombra-suave);
+  }
+
+  .alternar {
+    grid-area: marca;
+    align-self: center;
+    padding: 0 var(--espacio-1);
+  }
+
+  .rol {
+    grid-area: rol;
+    align-self: end;
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .gimnasio,
+  .gimnasio-selector {
+    grid-area: gimnasio;
+    align-self: start;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gimnasio-selector .nf-ayuda,
+  .sede {
+    display: none;
+  }
+
+  .gimnasio-selector select {
+    min-height: 32px;
+    padding-block: 2px;
+    font-size: 0.8125rem;
   }
 
   nav {
+    grid-area: nav;
     flex: none;
     flex-direction: row;
-    margin-top: var(--espacio-2);
+    gap: var(--espacio-1);
+    margin: var(--espacio-2) calc(-1 * var(--espacio-3)) 0;
+    padding-inline: var(--espacio-3);
     overflow-x: auto;
+    scroll-padding-inline: var(--espacio-3);
+    scrollbar-width: none;
+    /* Desvanece los bordes para insinuar que hay más secciones de lado. */
+    mask-image: linear-gradient(90deg, transparent 0, #000 var(--espacio-3), #000 calc(100% - var(--espacio-4)), transparent 100%);
+  }
+
+  nav::-webkit-scrollbar {
+    display: none;
   }
 
   .grupo {
     flex-direction: row;
+    gap: var(--espacio-1);
   }
 
-  .grupo-titulo {
+  .grupo-titulo,
+  .grupo.cuenta {
     display: none;
   }
 
   nav a {
+    min-height: 40px;
     padding: 0 14px;
+    gap: var(--espacio-2);
     white-space: nowrap;
   }
 
   .usuario {
-    margin-top: var(--espacio-2);
-    padding: 8px 12px;
+    grid-area: usuario;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .datos {
+    display: none;
+  }
+
+  .perfil-enlace {
+    justify-content: center;
+    min-width: 44px;
+    border-radius: 50%;
+  }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .salir {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .salir .texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   main {
