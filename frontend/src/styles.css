@@ -1207,4 +1207,15 @@ a.nf-indicador:focus-visible {
     display: inline-block;
     padding-block: 10px;
   }
+
+  /* Un <select> toma el ancho de su opción más larga (p. ej. «Entrenador · especialidad»): que nunca pase su caja. */
+  .nf-rejilla > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
