@@ -4,7 +4,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { EntrenamientosService, Progreso, RegistroPeso, ResumenEntrenamiento } from '../core/entrenamientos.service';
 import { errorDeApi } from '../core/establecimientos.service';
-import { imagenEjercicio } from '../core/imagenes';
+import { ilustracionEjercicio, imagenEjercicio, usarRespaldo } from '../core/imagenes';
 import { ResumenRutina, Rutina, RutinasService } from '../core/rutinas.service';
 
 const METAS = [1, 2, 3, 4, 5, 6, 7];
@@ -250,7 +250,7 @@ const RANGOS = [
                   <label class="nf-casilla">
                     <input type="checkbox" [name]="'ej' + e.id" [checked]="marcados().has(e.id)"
                       (change)="marcar(e.id, $any($event.target).checked)" />
-                    <img [src]="imagen(e)" [alt]="''" loading="lazy" />
+                    <img [src]="imagen(e)" [alt]="''" loading="lazy" (error)="respaldo($event, e)" />
                     <span>
                       <strong>{{ e.exerciseName }}</strong>
                       <span class="nf-ayuda">{{ e.series }} × {{ e.repetitions }} · descanso {{ e.restSeconds }} s</span>
@@ -385,6 +385,11 @@ export class ProgresoComponent implements OnInit {
   protected fechaPeso = '';
   protected fecha = '';
   protected imagen = imagenEjercicio;
+
+  /** Si la foto no carga, muestra la ilustración (NEX-162). */
+  protected respaldo(evento: Event, e: { muscleGroup: string | null }) {
+    usarRespaldo(evento, ilustracionEjercicio(e));
+  }
 
   ngOnInit() {
     this.cargarProgreso();

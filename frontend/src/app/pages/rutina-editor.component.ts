@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Asignacion, AsignacionesService } from '../core/asignaciones.service';
 import { Ejercicio, EjerciciosService } from '../core/ejercicios.service';
 import { errorDeApi } from '../core/establecimientos.service';
-import { imagenEjercicio } from '../core/imagenes';
+import { ilustracionEjercicio, imagenEjercicio, usarRespaldo } from '../core/imagenes';
 import { CategoriaRutina, DatosRutina, ETIQUETA_CATEGORIA, ETIQUETA_NIVEL, NivelRutina, RutinasService } from '../core/rutinas.service';
 
 interface Fila {
@@ -327,7 +327,7 @@ const CAMPOS = ['clientMemberId', 'name', 'category', 'level', 'estimatedMinutes
                   @for (fila of filas(); track fila.exerciseId; let i = $index) {
                     <li class="fila">
                       <span class="orden" aria-hidden="true">{{ i + 1 }}</span>
-                      <img [src]="imagen(fila)" alt="" />
+                      <img [src]="imagen(fila)" alt="" (error)="respaldo($event, fila)" />
                       <span class="nombre">
                         <strong>{{ fila.name }}</strong>
                         <span class="nf-ayuda">{{ fila.muscleGroup || 'Sin grupo muscular' }}</span>
@@ -383,7 +383,7 @@ const CAMPOS = ['clientMemberId', 'name', 'category', 'level', 'estimatedMinutes
               <ul class="biblioteca">
                 @for (e of disponibles(); track e.id) {
                   <li>
-                    <img [src]="imagen(e)" alt="" loading="lazy" />
+                    <img [src]="imagen(e)" alt="" loading="lazy" (error)="respaldo($event, e)" />
                     <span>
                       <strong>{{ e.name }}</strong>
                       <span class="nf-ayuda">{{ e.muscleGroup || 'Sin grupo' }} · {{ e.scope === 'own' ? 'Del gimnasio' : 'NexFit' }}</span>
@@ -447,6 +447,11 @@ export class RutinaEditorComponent implements OnInit, OnDestroy {
   protected readonly categorias = (Object.keys(ETIQUETA_CATEGORIA) as CategoriaRutina[]).map((valor) => ({ valor, etiqueta: ETIQUETA_CATEGORIA[valor] }));
   protected readonly niveles = (Object.keys(ETIQUETA_NIVEL) as NivelRutina[]).map((valor) => ({ valor, etiqueta: ETIQUETA_NIVEL[valor] }));
   protected readonly imagen = imagenEjercicio;
+
+  /** Si la foto no carga, muestra la ilustración (NEX-162). */
+  protected respaldo(evento: Event, e: { muscleGroup: string | null }) {
+    usarRespaldo(evento, ilustracionEjercicio(e));
+  }
 
   protected readonly editandoId = signal<number | null>(null);
   protected readonly cargando = signal(true);

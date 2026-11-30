@@ -34,7 +34,7 @@ describe('EjerciciosComponent', () => {
   it('muestra las tarjetas con su ilustración por grupo muscular y el origen', async () => {
     await montar(['client']);
     const imgs = el().querySelectorAll<HTMLImageElement>('.nf-media img');
-    expect(imgs[0].getAttribute('src')).toBe('/img/ejercicios/piernas.svg');
+    expect(imgs[0].getAttribute('src')).toBe('/img/fotos/ejercicios/sentadilla-barra-0.jpg');
     expect(imgs[1].getAttribute('src')).toBe('https://cdn/r.png');
     expect(el().textContent).toContain('Global');
     expect(el().textContent).toContain('Propio');
