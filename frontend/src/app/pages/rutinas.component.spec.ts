@@ -120,7 +120,7 @@ describe('RutinasComponent', () => {
     expect(filas).toHaveLength(2);
     expect(filas[0].textContent).toContain('Press banca');
     expect(filas[0].textContent).toContain('3 × 12 · descanso 60 s');
-    expect(filas[0].querySelector('img')?.getAttribute('src')).toBe('/img/ejercicios/pecho.svg');
+    expect(filas[0].querySelector('img')?.getAttribute('src')).toBe('/img/fotos/ejercicios/press-banca-plano-0.jpg');
     clic('Ocultar ejercicios');
     await estabilizar();
     expect(el().querySelectorAll('.nf-ejercicios-rutina li')).toHaveLength(0);
