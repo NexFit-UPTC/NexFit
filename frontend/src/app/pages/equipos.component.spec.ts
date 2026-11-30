@@ -49,7 +49,7 @@ describe('EquiposComponent', () => {
     await montar(['staff']);
     const imgs = el().querySelectorAll<HTMLImageElement>('.nf-media img');
     expect(imgs).toHaveLength(2);
-    expect(imgs[0].getAttribute('src')).toBe('/img/equipos/cardio.svg');
+    expect(imgs[0].getAttribute('src')).toBe('/img/fotos/equipos/caminadora.jpg');
     expect(imgs[1].getAttribute('src')).toBe('https://cdn/p.png');
     expect(el().textContent).toContain('En mantenimiento');
   });
@@ -91,7 +91,7 @@ describe('EquiposComponent', () => {
     expect(el().textContent).toContain('Iron Valle · 2 equipos');
     const tarjetas = el().querySelectorAll('.equipo');
     expect(tarjetas).toHaveLength(2);
-    expect(tarjetas[0].querySelector('img')!.getAttribute('src')).toBe('/img/equipos/cardio.svg');
+    expect(tarjetas[0].querySelector('img')!.getAttribute('src')).toBe('/img/fotos/equipos/caminadora.jpg');
     expect(tarjetas[0].textContent).toContain('Cardio · Sede Norte');
     expect(tarjetas[0].textContent).toContain('Cinta Pro');
     expect(tarjetas[0].textContent).toContain('Disponible');

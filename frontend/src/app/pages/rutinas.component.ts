@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AsignacionesService, Asignacion } from '../core/asignaciones.service';
 import { errorDeApi } from '../core/establecimientos.service';
-import { imagenEjercicio } from '../core/imagenes';
+import { ilustracionEjercicio, imagenEjercicio, usarRespaldo } from '../core/imagenes';
 import {
   CategoriaRutina,
   ETIQUETA_CATEGORIA,
@@ -158,7 +158,7 @@ type EstadoFiltro = 'activas' | 'archivadas' | 'todas';
                   <ol class="nf-ejercicios-rutina">
                     @for (e of d.exercises; track e.id) {
                       <li>
-                        <img [src]="imagen(e)" [alt]="e.exerciseName" loading="lazy" />
+                        <img [src]="imagen(e)" [alt]="e.exerciseName" loading="lazy" (error)="respaldo($event, e)" />
                         <div>
                           <strong>{{ e.exerciseName }}</strong>
                           <span class="nf-ayuda">
@@ -206,6 +206,11 @@ export class RutinasComponent implements OnInit {
   protected readonly archivoPendiente = signal<ResumenRutina | null>(null);
 
   protected imagen = imagenEjercicio;
+
+  /** Si la foto no carga, muestra la ilustración (NEX-162). */
+  protected respaldo(evento: Event, e: { muscleGroup: string | null }) {
+    usarRespaldo(evento, ilustracionEjercicio(e));
+  }
 
   protected etiquetaCategoria(c: CategoriaRutina): string {
     return ETIQUETA_CATEGORIA[c];

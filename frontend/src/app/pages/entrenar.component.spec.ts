@@ -105,7 +105,10 @@ describe('EntrenarComponent', () => {
     expect(datos).toContain('Series4');
     expect(datos).toContain('Repeticiones10');
     expect(datos).toContain('Descanso90 s');
-    expect(el().querySelector('.ejercicio-imagen')?.getAttribute('src')).toBe('/img/ejercicios/piernas.svg');
+    // Dos fotos reales (posición inicial y final) que se alternan; la primera es la visible (NEX-162).
+    const fotos = [...el().querySelectorAll('.ejercicio-fotos img')].map((i) => i.getAttribute('src'));
+    expect(fotos).toEqual(['/img/fotos/ejercicios/sentadilla-barra-0.jpg', '/img/fotos/ejercicios/sentadilla-barra-1.jpg']);
+    expect(el().querySelector('.ejercicio-fotos img.visible')?.getAttribute('alt')).toBe('Persona haciendo Sentadilla');
   });
 
   it('el cronómetro empieza cuando la rutina cargó, no antes', async () => {
