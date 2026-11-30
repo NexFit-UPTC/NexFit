@@ -9,6 +9,8 @@ import { Reserva, ReservasService } from '../core/reservas.service';
 import { ETIQUETA_CATEGORIA, ETIQUETA_NIVEL, ResumenRutina, RutinasService } from '../core/rutinas.service';
 import { Sede, SedesService } from '../core/sedes.service';
 import { SessionService } from '../core/session.service';
+import { FOTOS_PORTADA } from '../core/imagenes';
+import { CarruselFotosComponent } from '../layout/carrusel-fotos.component';
 
 interface DiaCalendario {
   numero: number;
@@ -49,7 +51,7 @@ function diaDe(iso: string): string {
  */
 @Component({
   selector: 'app-inicio',
-  imports: [DecimalPipe, FormsModule, RouterLink],
+  imports: [DecimalPipe, FormsModule, RouterLink, CarruselFotosComponent],
   styles: `
     .inicio-rejilla {
       display: grid;
@@ -140,6 +142,17 @@ function diaDe(iso: string): string {
     .nf-proximas .nf-ayuda {
       display: block;
     }
+    .portada {
+      display: block;
+      aspect-ratio: 21 / 9;
+      max-height: 260px;
+      margin-bottom: var(--espacio-3);
+    }
+    @media (max-width: 720px) {
+      .portada {
+        aspect-ratio: 16 / 9;
+      }
+    }
     @media (max-width: 1100px) {
       .inicio-rejilla {
         grid-template-columns: minmax(0, 1fr);
@@ -154,6 +167,8 @@ function diaDe(iso: string): string {
           <h1>Hola, {{ nombre() }}</h1>
         </div>
       </div>
+
+      <app-carrusel-fotos class="portada" [fotos]="fotosPortada" etiqueta="Fotos del gimnasio" />
 
       @if (error()) {
         <p class="nf-alerta" role="alert">
@@ -445,6 +460,8 @@ export class InicioComponent implements OnInit {
   protected readonly enviando = signal(false);
   protected readonly errorEntrada = signal<string | null>(null);
 
+  /** Fotos reales que rotan arriba del Inicio (NEX-162). */
+  protected readonly fotosPortada = FOTOS_PORTADA;
   protected readonly nombre = computed(() => this.sesion.usuario()?.firstName ?? '');
   /** «Hoy» según el gimnasio (lo informa la API); si aún no llegó, la fecha del navegador. */
   private readonly hoy = computed(() => this.progreso()?.today ?? new Date().toLocaleDateString('en-CA', { timeZone: ZONA }));

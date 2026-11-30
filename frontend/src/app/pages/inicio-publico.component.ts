@@ -1,6 +1,8 @@
 import { Component, effect, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { destinoPorRol } from '../core/destino-por-rol';
+import { FOTOS_PORTADA } from '../core/imagenes';
+import { CarruselFotosComponent } from '../layout/carrusel-fotos.component';
 import { SessionService } from '../core/session.service';
 import { MarcaComponent } from '../layout/marca.component';
 import { DirectorioGimnasiosComponent } from './directorio-gimnasios.component';
@@ -8,7 +10,7 @@ import { DirectorioGimnasiosComponent } from './directorio-gimnasios.component';
 /** Pantalla principal pública (NEX-100): gimnasios activos, sin pedir sesión. */
 @Component({
   selector: 'app-inicio-publico',
-  imports: [RouterLink, MarcaComponent, DirectorioGimnasiosComponent],
+  imports: [RouterLink, MarcaComponent, DirectorioGimnasiosComponent, CarruselFotosComponent],
   templateUrl: './inicio-publico.component.html',
   styleUrl: './inicio-publico.component.css'
 })
@@ -16,6 +18,9 @@ import { DirectorioGimnasiosComponent } from './directorio-gimnasios.component';
 export class InicioPublicoComponent {
   private readonly router = inject(Router);
   private readonly sesion = inject(SessionService);
+
+  /** Fotos reales que rotan en la portada (NEX-162). */
+  protected readonly fotosPortada = FOTOS_PORTADA;
 
   protected readonly roles = [
     { nombre: 'Cliente', texto: 'Registra tu entrada, reserva clases, sigue tus rutinas y mira tu progreso.' },

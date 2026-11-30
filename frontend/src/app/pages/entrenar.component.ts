@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Ejercicio, EjerciciosService } from '../core/ejercicios.service';
 import { EntrenamientosService } from '../core/entrenamientos.service';
-import { imagenEjercicio } from '../core/imagenes';
+import { fotosEjercicio, ilustracionEjercicio, usarRespaldo } from '../core/imagenes';
 import { SessionService } from '../core/session.service';
 import { EjercicioDeRutina, Rutina, RutinasService } from '../core/rutinas.service';
 
@@ -54,12 +54,32 @@ export function sinRepeticiones(grupo: string | null): boolean {
       font-variant-numeric: tabular-nums;
       line-height: 1;
     }
-    .ejercicio-imagen {
+    .ejercicio-fotos {
+      position: relative;
+      margin: 0;
       width: 100%;
-      max-height: 260px;
-      object-fit: contain;
+      aspect-ratio: 3 / 2;
+      max-height: 320px;
+      overflow: hidden;
       background: var(--fondo);
       border-radius: var(--radio);
+    }
+    .ejercicio-fotos img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    .ejercicio-fotos img.visible {
+      opacity: 1;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ejercicio-fotos img {
+        transition: none;
+      }
     }
     .serie-actual {
       display: flex;
@@ -288,7 +308,13 @@ export function sinRepeticiones(grupo: string | null): boolean {
                 }
               </p>
               <h2 id="t-ejercicio">{{ e.exerciseName }}</h2>
-              <img class="ejercicio-imagen" [src]="imagen(e)" [alt]="'Ilustración de ' + e.exerciseName" />
+              <figure class="ejercicio-fotos">
+                @for (src of fotos(e); track src; let i = $index) {
+                  <img [src]="src" [class.visible]="i === cuadro() % fotos(e).length"
+                       [attr.alt]="i === 0 ? 'Persona haciendo ' + e.exerciseName : ''"
+                       [attr.aria-hidden]="i === 0 ? null : 'true'" (error)="respaldo($event, e)" />
+                }
+              </figure>
               <div class="serie-actual">
                 @if (ejercicioHecho(e)) {
                   <strong>Ejercicio completo</strong>
@@ -407,6 +433,8 @@ export class EntrenarComponent implements OnInit {
   private readonly ejercicios = inject(EjerciciosService);
   private readonly entrenamientos = inject(EntrenamientosService);
   private readonly destruir = inject(DestroyRef);
+  /** Cuadro visible de la animación del ejercicio. */
+  protected readonly cuadro = signal(0);
   private readonly sesion = inject(SessionService);
 
   private readonly botonSalir = viewChild<ElementRef<HTMLButtonElement>>('botonSalir');
@@ -454,6 +482,13 @@ export class EntrenarComponent implements OnInit {
     }, 1000);
     this.destruir.onDestroy(() => clearInterval(reloj$));
 
+    // Alterna las dos fotos del ejercicio; quieto si la persona pidió menos movimiento.
+    const quieto = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!quieto) {
+      const cuadros$ = setInterval(() => this.cuadro.update((c) => c + 1), 1200);
+      this.destruir.onDestroy(() => clearInterval(cuadros$));
+    }
+
     this.rutinas.detalle(id).subscribe({
       next: (r) => {
         if (!r.active) {
@@ -489,8 +524,17 @@ export class EntrenarComponent implements OnInit {
     return this.detalles().get(exerciseId)?.description?.trim() ?? '';
   }
 
-  protected imagen(e: { exerciseId: number; imageUrl: string | null; muscleGroup: string | null }): string {
-    return imagenEjercicio({ imageUrl: e.imageUrl ?? this.detalles().get(e.exerciseId)?.imageUrl ?? null, muscleGroup: e.muscleGroup });
+  /** Fotos del ejercicio: posición inicial y final, que se alternan para mostrar el movimiento (NEX-162). */
+  protected fotos(e: { exerciseId: number; exerciseName: string; imageUrl: string | null; muscleGroup: string | null }): string[] {
+    return fotosEjercicio({
+      imageUrl: e.imageUrl ?? this.detalles().get(e.exerciseId)?.imageUrl ?? null,
+      muscleGroup: e.muscleGroup,
+      exerciseName: e.exerciseName
+    });
+  }
+
+  protected respaldo(evento: Event, e: { muscleGroup: string | null }) {
+    usarRespaldo(evento, ilustracionEjercicio(e));
   }
 
   protected sinReps(e: EjercicioDeRutina): boolean {
